@@ -88,7 +88,7 @@ def test_missing_optional_usb_identity_does_not_exclude_an_adapter(tmp_path):
 ])
 def test_native_launcher_applies_the_shared_checks(state, listen_only, expected_success):
     launcher = (ROOT / 'scripts/start_MoboTerra').read_text()
-    start = launcher.index('for interface, (bitrate, listen_only) in can_plan(')
+    start = launcher.index("roles = ('drives',)")
     guard = launcher[start:].split('\nPY\n', 1)[0]
     profile = {'can': {
         'drives': {'interface': 'can0', 'bitrate': 500000},
@@ -96,6 +96,7 @@ def test_native_launcher_applies_the_shared_checks(state, listen_only, expected_
     }}
     replies = [link(), link(state=state, modes=['LISTEN-ONLY'] if listen_only else [])]
     namespace = dict(Configuration=lambda: SimpleNamespace(platform=profile), json=json,
+                     os=SimpleNamespace(environ={}),
                      subprocess=subprocess, can_plan=__import__('can_link').can_plan,
                      validate_link=validate_link, adapter_description=lambda interface: interface)
     with patch.object(subprocess, 'check_output', side_effect=[json.dumps([r]) for r in replies]):

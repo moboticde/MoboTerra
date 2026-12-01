@@ -57,6 +57,8 @@ class InstallationTest(unittest.TestCase):
         for filename in ('install.sh','bootstrap_host.sh','current_stack.py','compose.current-stack.yaml'):
             shutil.copy2(DEPLOY / filename, self.deploy / filename)
         shutil.copytree(DEPLOY / 'vendor', self.deploy / 'vendor')
+        shutil.copytree(DEPLOY.parent / 'tools/pi', self.repo / 'tools/pi',
+                        ignore=shutil.ignore_patterns('__pycache__', '.pytest_cache'))
         (self.deploy / 'host').mkdir()
         for filename in ('moboterra_ctl.py', 'joystick_restart.py'):
             shutil.copy2(DEPLOY / 'host' / filename, self.deploy / 'host' / filename)
