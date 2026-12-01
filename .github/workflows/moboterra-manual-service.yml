@@ -1,0 +1,47 @@
+name: MoboTerra manual boot and reconnect service
+on:
+  push:
+    branches: [manual-service]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: manual-service-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test-and-release:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate lifecycle and real systemd reconnect on ARM64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv python3-yaml
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install pytest PyYAML
+          bash -n tools/pi/install_manual_service.sh
+          sudo -n true
+          MOBOTERRA_TEST_SYSTEMD=1 .ci-venv/bin/python -m pytest -q \
+            deploy/tests/test_can_link.py deploy/tests/test_manual_service.py \
+            deploy/tests/test_manual_service_systemd.py
+      - name: Publish host-only service update without rebuilding ROS
+        run: |
+          package="moboterra-manual-service-$GITHUB_SHA"
+          mkdir "$package"
+          cp tools/pi/manual_service.py tools/pi/can_link.py "$package/"
+          cp tools/pi/install_manual_service.sh "$package/install-service.sh"
+          cp docs/MANUAL_SERVICE.md "$package/README.md"
+          printf '%s\n' "$GITHUB_SHA" > "$package/SERVICE_COMMIT"
+          tar -czf "$package.tar.gz" "$package"
+          sha256sum "$package.tar.gz" > SHA256SUMS
+          gh release create "manual-service-$GITHUB_SHA" "$package.tar.gz" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Manual boot and USB CAN reconnect service" --prerelease --latest=false \
+            --notes 'Host-only lifecycle update for tested manual ARM64 release 4f57a8e. Boot startup, CAN re-enumeration/error recovery, complete systemd process cleanup, disabled-state verification and fresh B2 rearm. Existing ROS binaries and 0.3 m/s parameters remain unchanged. Includes real systemd reconnect/crash tests with simulated CAN; physical USB validation remains required.'
