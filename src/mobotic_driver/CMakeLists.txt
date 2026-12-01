@@ -123,6 +123,11 @@ if(BUILD_TESTING)
   ament_add_test(test_micontrol_default_polling COMMAND "$<TARGET_FILE:test_micontrol_traction>" --idle-only
     TIMEOUT 15 ENV ROS_DOMAIN_ID=156 ROS_LOCALHOST_ONLY=1
     GENERATE_RESULT_FOR_RETURN_CODE_ZERO)
+  ament_add_test(test_micontrol_velocity_only COMMAND "$<TARGET_FILE:test_micontrol_traction>"
+    --velocity-only --feedback-period=0.1 --software-enable-diagnostics --reply-delay-ms=2
+    TIMEOUT 45 ENV ROS_DOMAIN_ID=222 ROS_LOCALHOST_ONLY=1
+    GENERATE_RESULT_FOR_RETURN_CODE_ZERO)
+  set_tests_properties(test_micontrol_velocity_only PROPERTIES RUN_SERIAL TRUE)
   ament_add_test(test_micontrol_sustained_freshness COMMAND "$<TARGET_FILE:test_micontrol_traction>"
     --feedback-period=0.1 --software-enable-diagnostics --reply-delay-ms=2 --sustained-only
     TIMEOUT 100 ENV ROS_DOMAIN_ID=157 ROS_LOCALHOST_ONLY=1

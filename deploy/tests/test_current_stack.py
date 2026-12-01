@@ -68,7 +68,8 @@ class CurrentStackTest(unittest.TestCase):
         expected = [
             show,
             ['ip', 'link', 'set', 'dev', 'can0', 'down'],
-            ['ip', 'link', 'set', 'dev', 'can0', 'type', 'can', 'bitrate', '500000'],
+            ['ip', 'link', 'set', 'dev', 'can0', 'type', 'can', 'bitrate', '500000',
+             'listen-only', 'off', 'restart-ms', '0'],
             ['ip', 'link', 'set', 'dev', 'can0', 'up'],
             ['ip', '-details', '-statistics', 'link', 'show', 'can0'],
             show,
@@ -78,6 +79,50 @@ class CurrentStackTest(unittest.TestCase):
             with self.subTest(response=response):
                 self.prepare([response, link()])
                 self.assertEqual(self.calls, expected)
+
+    def test_transmitting_link_with_another_name_is_reconfigured(self):
+        self.prepare([link(listen_only=True), link()], interface='can2')
+        self.assertIn(['ip', 'link', 'set', 'dev', 'can2', 'down'], self.calls)
+        self.assertIn(['ip', 'link', 'set', 'dev', 'can2', 'type', 'can', 'bitrate', '500000',
+                       'listen-only', 'off', 'restart-ms', '0'], self.calls)
+
+    def test_stale_controller_loopback_is_disabled_before_up(self):
+        before = link()
+        before['linkinfo']['info_data']['ctrlmode'] = ['LOOPBACK']
+        self.prepare([before, link()])
+        configure = next(command for command in self.calls if 'bitrate' in command)
+        self.assertEqual(configure[-2:], ['loopback', 'off'])
+        self.assertLess(self.calls.index(configure), self.calls.index(['ip', 'link', 'set', 'dev', 'can0', 'up']))
+
+    def test_newly_configured_separate_battery_link_uses_listen_only(self):
+        self.prepare([link(up=False), link(listen_only=True)], interface='can1', listen_only=True)
+        self.assertIn(['ip', 'link', 'set', 'dev', 'can1', 'type', 'can', 'bitrate', '500000',
+                       'listen-only', 'on', 'restart-ms', '0'], self.calls)
+
+    def test_native_can_preparation_uses_selected_profile_without_ethernet_changes(self):
+        platform = copy.deepcopy(deployment.configuration().platform)
+        platform['can']['drives']['interface'] = 'can2'
+        platform['can']['battery']['interface'] = 'can2'
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory) / 'platform.yaml'
+            profile.write_text(yaml.safe_dump(platform))
+            with patch.object(deployment, 'legacy_stopped'), \
+                    patch.object(deployment, 'stack_stopped', return_value=nullcontext()), \
+                    patch.object(deployment, 'prepare_can') as prepare, \
+                    patch.object(deployment, 'robot_ethernet_address') as ethernet, \
+                    patch.object(deployment, 'atomic_text') as write:
+                deployment.prepare_can_only(profile)
+            self.assertEqual(prepare.call_args.args[0], {'can2': (500000, False)})
+            ethernet.assert_not_called()
+            write.assert_not_called()
+
+    def test_native_can_preparation_respects_running_stack_lock(self):
+        with patch.object(deployment, 'legacy_stopped'), \
+                patch.object(deployment, 'stack_stopped', side_effect=RuntimeError('stack running')), \
+                patch.object(deployment, 'prepare_can') as prepare:
+            with self.assertRaisesRegex(RuntimeError, 'stack running'):
+                deployment.prepare_can_only()
+            prepare.assert_not_called()
 
     def test_up_separate_battery_link_is_validated_without_cycling(self):
         show = ['ip', '-json', '-details', 'link', 'show', 'dev', 'can1']

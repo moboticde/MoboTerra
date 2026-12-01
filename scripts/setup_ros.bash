@@ -18,4 +18,7 @@ for moboterra_setup in "${moboterra_setups[@]}"; do
     source "$moboterra_setup" || return
 done
 source "$MOBOTERRA_PROJECT_ROOT/config/raspberry-pi/ros.env" || return
+if [[ "${MOBOTERRA_PI_CONTROL_ONLY:-false}" == true ]]; then
+    source "$MOBOTERRA_PROJECT_ROOT/config/raspberry-pi/pi-control.env" || return
+fi
 unset moboterra_setup moboterra_setups

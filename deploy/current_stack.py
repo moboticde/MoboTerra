@@ -26,6 +26,8 @@ ROBOT_NETWORK = IPv4Network('192.168.0.0/16')
 SCANNER_SUFFIXES = {'front_left': 5, 'rear_right': 6}
 CAN_COMMAND_TIMEOUT = 5
 sys.path[:0] = [str(ROOT / 'src/mobotic_config'), str(ROOT / 'src/mobotic_kinematics')]
+sys.path.insert(0, str(ROOT / 'tools/pi'))
+from can_link import CanLinkError, adapter_description, can_plan, validate_link
 
 
 def run(command, **kwargs):
@@ -40,39 +42,6 @@ def configuration(profile='platform.yaml'):
             component: directory / filename for component, filename in COMPONENT_FILES.items()})
     except ConfigurationError as error:
         raise ConfigurationError(f'{directory / profile}: {error}') from error
-
-
-def can_plan(platform):
-    """Shared drive/battery CAN remains one transmitting link, without renaming."""
-    result = {}
-    for role in ('drives', 'battery'):
-        settings = platform['can'][role]
-        interface = settings['interface']
-        selected = (settings['bitrate'], bool(settings.get('listen_only', False)))
-        if role == 'drives' and selected[1]:
-            raise ValueError('The drive CAN bus must allow transmission')
-        if interface in result and result[interface] != selected:
-            raise ValueError(f'Conflicting CAN settings for shared interface {interface}')
-        result[interface] = selected
-    return result
-
-
-class CanLinkError(ValueError):
-    """The physical CAN link failed its startup checks."""
-
-
-def validate_link(info, interface, bitrate, listen_only):
-    if info.get('linkinfo', {}).get('info_kind') != 'can':
-        raise ValueError(f'{interface} is not a physical SocketCAN interface')
-    data = info['linkinfo']['info_data']
-    if 'UP' not in info['flags']:
-        raise CanLinkError(f'{interface} is not UP')
-    if data.get('bittiming', {}).get('bitrate') != bitrate:
-        raise CanLinkError(f'{interface} must use {bitrate} bit/s')
-    if ('LISTEN-ONLY' in data.get('ctrlmode', [])) != listen_only:
-        raise CanLinkError(f'{interface} has the wrong listen-only mode')
-    if data.get('state') == 'BUS-OFF':
-        raise CanLinkError(f'{interface} is BUS-OFF')
 
 
 @contextmanager
@@ -135,25 +104,44 @@ def prepare_can_link(interface, bitrate, listen_only, deadline):
     if info.get('linkinfo', {}).get('info_kind') != 'can':
         raise ValueError(f'{interface} is not a physical SocketCAN interface')
     set_link = ['ip', 'link', 'set', 'dev', interface]
-    cycle_at_start = interface == 'can0'
+    # Reconfigure every transmitting link, regardless of its name or USB vendor.
+    # Re-send bit timing even when Linux already reports the requested bitrate:
+    # some adapter firmware resets its hardware timing when the link closes.
+    cycle_at_start = not listen_only
     if cycle_at_start:
         run([*set_link, 'down'], timeout=CAN_COMMAND_TIMEOUT)
     if cycle_at_start or 'UP' not in info['flags']:
-        configure = [*set_link, 'type', 'can', 'bitrate', str(bitrate)]
-        if not cycle_at_start:
-            configure.extend(['listen-only', 'on' if listen_only else 'off', 'restart-ms', '0'])
+        configure = [*set_link, 'type', 'can', 'bitrate', str(bitrate),
+                     'listen-only', 'on' if listen_only else 'off', 'restart-ms', '0']
+        if 'LOOPBACK' in info.get('linkinfo', {}).get('info_data', {}).get('ctrlmode', []):
+            configure.extend(['loopback', 'off'])
         run(configure, timeout=CAN_COMMAND_TIMEOUT)
         run([*set_link, 'up'], timeout=CAN_COMMAND_TIMEOUT)
         if cycle_at_start:
             run(['ip', '-details', '-statistics', 'link', 'show', interface], timeout=CAN_COMMAND_TIMEOUT)
         info = json.loads(run(show, capture_output=True, text=True, timeout=CAN_COMMAND_TIMEOUT).stdout)[0]
     validate_link(info, interface, bitrate, listen_only)
+    print(adapter_description(interface), flush=True)
+    print(f'{interface}: configured {bitrate} bit/s, listen-only={listen_only}; '
+          'interface checks passed; fresh device replies are still required.', flush=True)
 
 
 def prepare_can(plan, deadline):
-    """Cycle can0 at startup without USB resets or recovery retries."""
+    """Prepare native SocketCAN links without vendor-specific resets or renaming."""
     for interface, (bitrate, listen_only) in sorted(plan.items()):
         prepare_can_link(interface, bitrate, listen_only, deadline)
+
+
+def prepare_can_only(profile=None, wait_seconds=60):
+    """Host-side CAN setup for a native launch, without scanner/IP changes."""
+    import yaml
+    from mobotic_config.configuration import validate_platform
+
+    platform = configuration().platform if profile is None else yaml.safe_load(profile.read_text())
+    validate_platform(platform)
+    legacy_stopped()
+    with stack_stopped():
+        prepare_can(can_plan(platform), time.monotonic() + wait_seconds)
 
 
 def prepare_stack(wait_seconds=60):
@@ -497,6 +485,8 @@ def main():
     mode.add_argument('--software-only', action='store_true', help='Build/check image and install CLI without a robot service')
     mode.add_argument('--start', action='store_true', help='Enable boot startup and start the ROS stack now')
     commands.add_parser('prepare', help='Boot preflight: select the scanner profile and prepare CAN')
+    can_only = commands.add_parser('prepare-can', help='Prepare host CAN for native ROS; leave Ethernet unchanged')
+    can_only.add_argument('--profile', type=Path, help='Use this platform YAML instead of the source default')
     args = parser.parse_args()
     if sys.platform != 'linux':
         parser.error('Run on the Ubuntu robot PC; physical SocketCAN requires Linux')
@@ -508,7 +498,10 @@ def main():
         else:
             if os.geteuid() != 0:
                 raise RuntimeError('CAN preparation requires root')
-            prepare_stack()
+            if args.command == 'prepare-can':
+                prepare_can_only(args.profile)
+            else:
+                prepare_stack()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         raise SystemExit(str(error)) from error
 

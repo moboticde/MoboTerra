@@ -41,6 +41,8 @@ int main(int argc, char** argv)
         [](const char* arg) { return std::string(arg) == "--nearest-home"; });
     const bool idle_only = std::any_of(argv, argv + argc,
         [](const char* arg) { return std::string(arg) == "--idle-only"; });
+    const bool velocity_only = std::any_of(argv, argv + argc,
+        [](const char* arg) { return std::string(arg) == "--velocity-only"; });
     const bool sustained_only = std::any_of(argv, argv + argc,
         [](const char* arg) { return std::string(arg) == "--sustained-only"; });
     const bool steering_updates_only = std::any_of(argv, argv + argc,
@@ -110,6 +112,7 @@ int main(int argc, char** argv)
     rclcpp::NodeOptions options;
     options.parameter_overrides({
       {"can_node_id", "0x0B"}, {"virtual_position_source", false},
+      {"traction_position_feedback", !velocity_only},
       {"steering_align_on_enable", align_on_enable}, {"steering_alignment_velocity", .3},
       {"steering_alignment_timeout", 2.0},
       {"traction_pdo_enabled", !sdo_only}, {"telemetry_pdo_enabled", !sdo_only},
@@ -586,6 +589,41 @@ int main(int argc, char** argv)
                   << std::dec << " per_second=" << count << '\n'; }
     }
     require(started, "all four miControl modules complete physical startup");
+    if (velocity_only)
+    {
+      const auto check_positions = [&] {
+        require(joints.name.size() == 8 && joints.position.size() == 8, "all joints reported");
+        for (std::size_t i = 0; i < joints.name.size(); ++i)
+        {
+          const bool traction_joint = joints.name[i].find("_traction") != std::string::npos;
+          require(traction_joint ? std::isnan(joints.position[i]) : std::isfinite(joints.position[i]),
+              "traction positions are explicitly unknown; steering angles are measured");
+          require(std::isfinite(joints.velocity[i]), "every wheel retains measured velocity");
+        }
+        bool steering_read = false, traction_velocity_read = false;
+        for (const auto& frame : transmitted)
+        {
+          if (frame.id < 0x601 || frame.id > 0x608 || frame.data[0] != READ_FROM_DEVICE) { continue; }
+          const auto index = static_cast<uint16_t>(shortFromFrame(frame, 1));
+          require(index != 0x3762 || frame.id % 2 == 1, "no traction position SDO can reach the wire");
+          steering_read |= index == 0x3762 && frame.id % 2 == 1;
+          traction_velocity_read |= index == 0x3A04 && frame.id % 2 == 0;
+        }
+        require(steering_read && traction_velocity_read, "steering angle and traction velocity are acquired");
+      };
+      check_positions();
+      speed = .2; moving = true;
+      spin_until([] { return false; }, 1.0);
+      require(all([](const auto& m) { return m.enabled && m.feedback_fresh && m.position_valid; }),
+          "velocity-only feedback stays coherent during motion");
+      check_positions();
+      drop_motion_sdos = true;
+      require(spin_until([&] { return all([](const auto& m) { return !m.enabled; }); }, 3.0),
+          "missing steering/velocity feedback still disables every drive");
+      check_positions();
+      std::cout << "PASS: physical SDO transport without traction position reads; measured steering, velocity and stale-feedback disable\n";
+      rclcpp::shutdown(); return 0;
+    }
     if (startup_hold_only)
     {
       spin_until([] { return false; }, .5);

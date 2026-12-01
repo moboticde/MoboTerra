@@ -1,5 +1,8 @@
 # Shell entry points are copied into Linux containers, including from Windows.
 *.sh text eol=lf
 scripts/start_MoboTerra text eol=lf
+scripts/start_manual_transport text eol=lf
+scripts/start_pi_control text eol=lf
+scripts/setup_pi_control.bash text eol=lf
 deploy/host/moboterra-gui text eol=lf
 deploy/host/moboterra-tools text eol=lf

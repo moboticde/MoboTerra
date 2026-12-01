@@ -26,7 +26,7 @@ class RombKinematicsAdapter(Node):
                         wheel_mount_angles=[], max_steering_velocity=.3,
                         max_traction_velocity=.3, minimum_linear_speed=.001,
                         cmd_vel_timeout=.5, joint_feedback_timeout=.3,
-                        output_frame_id='base_link')
+                        output_frame_id='base_link', traction_position_feedback=True)
         for name, value in defaults.items():
             if name in ('module_names', 'steering_joint_names', 'traction_joint_names'):
                 self.declare_parameter(name, Parameter.Type.STRING_ARRAY)
@@ -37,7 +37,8 @@ class RombKinematicsAdapter(Node):
         get = lambda name: self.get_parameter(name).value
         self.contract = RombContract(get('module_names'), get('steering_joint_names'),
             get('traction_joint_names'), get('wheel_mount_angles'), get('max_traction_velocity'),
-            get('max_steering_velocity'), get('minimum_linear_speed'))
+            get('max_steering_velocity'), get('minimum_linear_speed'),
+            traction_position_feedback=get('traction_position_feedback'))
         self.feedback_timeout = float(get('joint_feedback_timeout'))
         self.command_timeout = min(.25, float(get('cmd_vel_timeout')))
         if not all(math.isfinite(t) and t > 0 for t in (self.feedback_timeout, self.command_timeout)):

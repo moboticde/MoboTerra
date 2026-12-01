@@ -32,6 +32,23 @@ class RombContractTest(unittest.TestCase):
         self.assertEqual(output[4:], positions[4:])
         self.assertEqual(positions[:4], [.1] * 4)
 
+    def test_velocity_only_feedback_preserves_steering_and_rejects_missing_speed(self):
+        positions = [.1] * 4 + [math.nan] * 4
+        speeds = [0.] * 4 + [.2] * 4
+        with self.assertRaises(ValueError):
+            self.contract.feedback_positions(self.names, positions, speeds)
+        self.contract.traction_position_feedback = False
+        output = self.contract.feedback_positions(self.names, positions, speeds)
+        self.assertEqual(output[:4], [.1 + m for m in self.mounts])
+        self.assertEqual(output[4:], [0.] * 4)
+        self.assertTrue(all(math.isnan(v) for v in positions[4:]))
+        for bad_positions, bad_speeds in (([math.nan] + positions[1:], speeds),
+                                          (positions, speeds[:-1] + [math.nan])):
+            with self.assertRaises(ValueError):
+                self.contract.feedback_positions(self.names, bad_positions, bad_speeds)
+        with self.assertRaises(ValueError):
+            self.contract.commands(self.names, positions, speeds, self.names, output)
+
     def test_both_crab_directions_have_mirrored_controller_targets(self):
         for direction in (-1, 1):
             self.contract.reset()
@@ -108,6 +125,19 @@ class RombContractTest(unittest.TestCase):
 
 
 class RombRuntimeTest(unittest.TestCase):
+    def test_explicit_profile_is_shared_with_native_romb(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.prepare_native(directory, 'arm64')
+            profile = root / 'pi-control.xml'
+            profile.write_text('<profiles/>')
+            with patch.dict(os.environ, MOBOTERRA_ROMB_DDS_PROFILE=str(profile), ROS_DOMAIN_ID='42'), \
+                    patch('mobotic_kinematics.romb.runtime.os.uname',
+                          return_value=SimpleNamespace(machine='aarch64'), create=True):
+                _, env = runtime_command([], root)
+            self.assertEqual(env['FASTRTPS_DEFAULT_PROFILES_FILE'], str(profile.resolve()))
+            self.assertEqual(env['FASTDDS_DEFAULT_PROFILES_FILE'], str(profile.resolve()))
+            self.assertEqual(env['ROS_DOMAIN_ID'], '42')
+
     def prepare_native(self, directory, architecture):
         root = self.prepare(directory)
         record = json.loads((root / 'manifest.json').read_text())

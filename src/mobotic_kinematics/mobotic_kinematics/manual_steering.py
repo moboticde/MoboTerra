@@ -4,7 +4,8 @@ import math
 
 
 class ManualSteering:
-    def __init__(self, geometry):
+    def __init__(self, geometry, *, traction_position_feedback=True):
+        self.traction_position_feedback = traction_position_feedback
         self.geometry = geometry
         self.max_yaw = math.inf
         self.x = geometry['wheels_x']; self.y = geometry['wheels_y']
@@ -176,7 +177,11 @@ class ManualSteering:
         for msg in (candidate, feedback):
             if (len(msg.name) != len(expected) or set(msg.name) != expected
                     or len(msg.position) != len(msg.name) or len(msg.velocity) != len(msg.name)
-                    or not all(math.isfinite(v) for v in msg.position + msg.velocity)):
+                    or not all(math.isfinite(v) for v in msg.velocity)
+                    or not all(math.isfinite(v) or (
+                        msg is feedback and not self.traction_position_feedback
+                        and name in traction and math.isnan(v))
+                        for name, v in zip(msg.name, msg.position))):
                 raise ValueError('complete fresh finite wheel samples required for alignment')
         out = copy.deepcopy(candidate)
         ids = {n:i for i,n in enumerate(out.name)}

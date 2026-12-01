@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)"
+if [[ -r "$root/runtime/native-ros-env.sh" ]]; then
+  set +u
+  source "$root/runtime/native-ros-env.sh"
+  set -u
+fi
+# Keep one DDS configuration for native and container launches and diagnostics.
+export MOBOTERRA_PI_CONTROL_ONLY=true
+export MOBOTERRA_MANUAL_TRANSPORT=true
+export MOBOTERRA_PROJECT_ROOT="$root"
+source "$root/config/raspberry-pi/pi-control.env"
+exec bash "$root/scripts/start_MoboTerra" "$@" \
+  control_mode:=manual_transport pi_control_only:=true \
+  start_rviz:=false start_description:=false start_odometry:=false publish_odom_tf:=false \
+  start_battery:=false start_battery_socketcan:=false start_scanners:=false

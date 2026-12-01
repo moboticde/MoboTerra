@@ -18,6 +18,7 @@
 #include <std_srvs/srv/trigger.hpp>
 
 #include <map>
+#include <algorithm>
 #include <set>
 #include <array>
 #include <cstdint>
@@ -158,6 +159,16 @@ private:
   double watchdog_timeout_{0};
   double diagnostic_sdo_period_{1.0};
   bool software_enable_diagnostics_{false};
+  bool traction_position_feedback_{true};
+  bool positionFeedbackRequired(const MoboticDriveCanCommunication& drive) const
+  { return !drive.isTractionJoint() || traction_position_feedback_; }
+  bool allPositionFeedbackValid() const
+  {
+    return std::all_of(drives_.begin(), drives_.end(), [this](const auto& entry) {
+      const auto found = position_valid_.find(entry.first);
+      return !positionFeedbackRequired(entry.second) || (found != position_valid_.end() && found->second);
+    });
+  }
   double motion_feedback_timeout_{0.3}, position_feedback_timeout_{0.3};
   double status_feedback_timeout_{0.3}, fault_feedback_timeout_{2.5};
   bool feedback_motion_blocked_{true};

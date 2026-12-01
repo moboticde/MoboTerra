@@ -16,7 +16,7 @@ from mobotic_interfaces.msg import (OperatorState, ScannerSafetyState, VehicleMo
     WheelModuleCommandArray, WheelModuleOperationCommand, WheelModuleStatusArray)
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from sensor_msgs.msg import JointState
+from sensor_msgs.msg import JointState, Joy
 from std_srvs.srv import Trigger
 
 
@@ -33,6 +33,7 @@ class ManualDriveControl(Node):
     def __init__(self):
         super().__init__('manual_drive_control')
         defaults = {
+            'transport_mode': False, 'traction_position_feedback': True,
             'steering_geometry': '{}',
             'module_names': ['front_left'], 'steering_joint_names': ['front_left_steering'],
             'traction_joint_names': ['front_left_traction'], 'output_frame_id': 'base_link',
@@ -47,7 +48,8 @@ class ManualDriveControl(Node):
             self.declare_parameter(name, value)
             setattr(self, name, self.get_parameter(name).value)
         geometry = json.loads(self.steering_geometry)
-        self.steering_policy = ManualSteering(geometry) if geometry else None
+        self.steering_policy = ManualSteering(geometry,
+            traction_position_feedback=self.traction_position_feedback) if geometry else None
         if self.steering_policy:
             self.steering_policy.max_yaw = self.max_velocity_angular
         names = self.steering_joint_names + self.traction_joint_names
@@ -85,16 +87,22 @@ class ManualDriveControl(Node):
                 ('status', WheelModuleStatusArray, 'wheel_modules/status'),
                 ('joints', JointState, 'joint_states'))]
         self.inputs.append(self.create_subscription(JointState, 'kinematics/joint_setpoints', self._candidate, 1))
-        for name in ('front_left', 'rear_right'):
-            self.inputs.append(self.create_subscription(
-                ScannerSafetyState, f'scanner/{name}/safety_zone_status',
-                lambda msg, name=name: self._receive_scanner(name, msg), 1))
+        if self.transport_mode:
+            self.inputs.append(self.create_subscription(Joy, 'operator/scanner_selector',
+                lambda msg: self._receive('selector', msg), 1))
+        else:
+            for name in ('front_left', 'rear_right'):
+                self.inputs.append(self.create_subscription(
+                    ScannerSafetyState, f'scanner/{name}/safety_zone_status',
+                    lambda msg, name=name: self._receive_scanner(name, msg), 1))
         self.control_services = [self.create_service(Trigger, topic, callback) for topic, callback in (
             ('wheel_modules/enable_drives', self._enable),
             ('wheel_modules/clear_errors', self._enable),
             ('wheel_modules/disable_drives', self._disable_service))]
         self.timer = self.create_timer(self.control_period, self._tick)
-        self.get_logger().warning('MANUAL-ONLY TEST: both scanners required; no supervisor/battery ROS gates. '
+        self.get_logger().warning(('MANUAL TRANSPORT: fresh physical RP2 required; speed limited to 0.3 m/s. '
+                                  if self.transport_mode else 'MANUAL-ONLY TEST: both scanners required; ')
+                                 + 'No supervisor/battery ROS gates. '
                                  'Independent hardware safety required. B2 enables; autonomy unavailable.')
 
     def _sample_timeout(self, key):
@@ -142,6 +150,12 @@ class ManualDriveControl(Node):
             self._tick()
 
     def _scanner_gate(self):
+        if self.transport_mode:
+            selector = self._fresh('selector')
+            if (selector is None or len(selector.buttons) != 11
+                    or selector.buttons[10] != 1):
+                return False, 'fresh physical RP2 safety-disable selection required'
+            return True, 'RP2 manual transport; maximum wheel speed 0.3 m/s'
         warnings = []
         for name in ('front_left', 'rear_right'):
             state = self._fresh('scanner/' + name)
@@ -164,6 +178,7 @@ class ManualDriveControl(Node):
                 and not state.estop_pressed and homing.estop_state_known):
             state = homing
         return bool(state is not None and state.connected and not state.estop_pressed
+                    and (not self.transport_mode or state.estop_state_known)
                     and (not neutral or state.controls_neutral))
 
     def _modules(self):
@@ -187,7 +202,10 @@ class ManualDriveControl(Node):
         expected = set(self.steering_joint_names + self.traction_joint_names)
         return (len(msg.name) == len(expected) and set(msg.name) == expected
                 and len(msg.position) == len(msg.name) and len(msg.velocity) == len(msg.name)
-                and not msg.effort and all(math.isfinite(v) for v in msg.position + msg.velocity))
+                and not msg.effort and all(math.isfinite(v) for v in msg.velocity)
+                and all(math.isfinite(v) or (not self.traction_position_feedback
+                    and name in self.traction_joint_names and math.isnan(v))
+                    for name, v in zip(msg.name, msg.position)))
 
     def _stationary(self):
         joints = self._fresh('joints')
@@ -324,9 +342,10 @@ class ManualDriveControl(Node):
         mode.readiness_known = modules is not None
         mode.drives_enabled = bool(modules and all(m.enabled for m in modules))
         mode.ready_to_drive = self.phase == 'enabled' and self._ready() and scanner_ready
-        mode.reason_codes = ['MANUAL_ONLY_TEST'] + ([] if mode.ready_to_drive else ['B2_ENABLE_REQUIRED'])
+        mode.reason_codes = ['MANUAL_TRANSPORT' if self.transport_mode else 'MANUAL_ONLY_TEST'] + (
+            [] if mode.ready_to_drive else ['B2_ENABLE_REQUIRED'])
         if not scanner_ready:
-            mode.reason_codes.append('SCANNER_NOT_READY')
+            mode.reason_codes.append('RP2_REQUIRED' if self.transport_mode else 'SCANNER_NOT_READY')
         mode.status_message = self.reason + '; ' + scanner_reason
         self.mode_pub.publish(mode)
         operation = WheelModuleOperationCommand()

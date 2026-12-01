@@ -21,6 +21,7 @@ ros2 run mobotic_config check_config >/dev/null
 start_rviz=true
 start_description=true
 start_odometry=true
+start_scanners=true
 rviz_config="$config_dir/live.rviz"
 if [[ "${MOBOTERRA_RUNTIME_PROFILE:-full}" == light ]]; then
   start_rviz=false
@@ -32,6 +33,7 @@ for argument in "$@"; do
     start_rviz:=*) start_rviz="${argument#*:=}" ;;
     start_description:=*) start_description="${argument#*:=}" ;;
     start_odometry:=*) start_odometry="${argument#*:=}" ;;
+    start_scanners:=*) start_scanners="${argument#*:=}" ;;
     rviz_config:=*) rviz_config="${argument#*:=}" ;;
   esac
 done
@@ -56,7 +58,9 @@ if command -v systemctl >/dev/null && systemctl is-active --quiet moboterra-supe
   exit 1
 fi
 python3 - <<'PY'
-import json, os, pathlib, subprocess
+import json, os, pathlib, subprocess, sys
+sys.path.insert(0, str(pathlib.Path.cwd() / 'tools/pi'))
+from can_link import adapter_description, can_plan, validate_link
 from ament_index_python.packages import get_package_prefix
 from mobotic_config.configuration import Configuration
 for package, executables in {
@@ -97,14 +101,15 @@ for process in pathlib.Path('/proc').iterdir():
             continue
         if environment.get(b'ROS_DOMAIN_ID', b'0') == b'42':
             raise SystemExit(f'Stop the existing/orphaned MoboTerra node (PID {process.name}) before relaunching.')
-can_settings = Configuration().platform['can']
-for interface, bitrate in dict((can_settings[role]['interface'], can_settings[role]['bitrate'])
-                               for role in ('drives', 'battery')).items():
+roles = ('drives',) if os.environ.get('MOBOTERRA_MANUAL_TRANSPORT') == 'true' else ('drives', 'battery')
+for interface, (bitrate, listen_only) in can_plan(Configuration().platform, roles).items():
     info = json.loads(subprocess.check_output(['ip', '-json', '-details', 'link', 'show', interface]))[0]
-    can = info['linkinfo']['info_data']
-    if ('UP' not in info['flags'] or can.get('bittiming', {}).get('bitrate') != bitrate
-            or 'LISTEN-ONLY' in can.get('ctrlmode', []) or can.get('state') == 'BUS-OFF'):
-        raise SystemExit(f'{interface} must be UP at {bitrate} bit/s, transmitting and not BUS-OFF.')
+    try:
+        validate_link(info, interface, bitrate, listen_only)
+    except ValueError as error:
+        raise SystemExit(f'{error}. With the stack stopped, run host CAN preparation: '
+                         'sudo python3 deploy/current_stack.py prepare-can --profile PLATFORM_YAML') from error
+    print(adapter_description(interface), flush=True)
 PY
 receiver_transmit_enabled=$(python3 - <<'PY'
 from mobotic_config.configuration import Configuration
@@ -127,4 +132,4 @@ exec python3 -m mobotic_bringup.shutdown_guard --platform-config "$profile" --in
   kinematics_backend:=romb \
   start_description:="$start_description" start_odometry:="$start_odometry" \
   start_rviz:="$start_rviz" rviz_config:="$config_dir/live.rviz" \
-  "$@" start_scanners:=true
+  "$@" start_scanners:="$start_scanners"

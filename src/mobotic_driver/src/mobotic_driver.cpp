@@ -96,6 +96,7 @@ MoboticDriver::MoboticDriver(const rclcpp::NodeOptions& options) : Node("mobotic
   this->declare_parameter("steering_alignment_timeout", 12.5);
   this->declare_parameter("diagnostic_sdo_period", 1.0);
   this->declare_parameter("software_enable_diagnostics", false);
+  this->declare_parameter("traction_position_feedback", true);
   this->declare_parameter("supervisor_timeout", 0.3);
   this->declare_parameter("motion_feedback_timeout", 0.3);
   this->declare_parameter("position_feedback_timeout", this->get_parameter("motion_feedback_timeout").as_double());
@@ -160,6 +161,7 @@ MoboticDriver::MoboticDriver(const rclcpp::NodeOptions& options) : Node("mobotic
   this->get_parameter("startup_timeout", startup_timeout_);
   params &= this->get_parameter("diagnostic_sdo_period", diagnostic_sdo_period_);
   params &= this->get_parameter("software_enable_diagnostics", software_enable_diagnostics_);
+  params &= this->get_parameter("traction_position_feedback", traction_position_feedback_);
   params &= this->get_parameter("supervisor_timeout", supervisor_timeout_);
   params &= this->get_parameter("motion_feedback_timeout", motion_feedback_timeout_);
   params &= this->get_parameter("position_feedback_timeout", position_feedback_timeout_);
@@ -584,10 +586,12 @@ void MoboticDriver::publishWheelModuleStatus(const rclcpp::Time& stamp)
     status.startup_failed = startup_.failed();
     status.initialized = steering.initialized() && traction.initialized() &&
         configuration_[binding.steering_drive].ready() && configuration_[binding.traction_drive].ready();
-    status.position_valid = position_valid_[binding.traction_drive] && steering.hasFeedback(POSITION_FEEDBACK) &&
-        steering.feedbackFreshness().fresh(FeedbackFreshness::POSITION, position_feedback_timeout_, steady_now) &&
-        traction.feedbackFreshness().fresh(FeedbackFreshness::POSITION, position_feedback_timeout_, steady_now);
-    status.position_reason = status.position_valid ? "current controller position feedback" :
+    status.position_valid = (!traction_position_feedback_ || (position_valid_[binding.traction_drive] &&
+        traction.feedbackFreshness().fresh(FeedbackFreshness::POSITION, position_feedback_timeout_, steady_now))) &&
+        steering.hasFeedback(POSITION_FEEDBACK) &&
+        steering.feedbackFreshness().fresh(FeedbackFreshness::POSITION, position_feedback_timeout_, steady_now);
+    status.position_reason = status.position_valid ? (traction_position_feedback_ ?
+        "current controller position feedback" : "fresh steering angle; traction position not acquired") :
         "controller position feedback missing, stale or discontinuous";
     status.reset_id = reset_id_;
     status.reset_acknowledged = reset_id_ != 0;
@@ -711,6 +715,8 @@ void MoboticDriver::canFrameCallback(const can_msgs::msg::Frame& frame)
 
     const auto node_id = drive.canNodeID() - 0x600;
     const bool is_sdo = frame.id == 0x580 + node_id && frame.dlc == 8;
+    if (is_sdo && !positionFeedbackRequired(drive) && frame.data[1] == 0x62 && frame.data[2] == 0x37)
+    { continue; }  // Never admit unsolicited traction-position data in velocity-only mode.
     if (!virtual_position_source_ && is_sdo && (configuration_[name].ready() || configuration_[name].failed()) &&
         !sdo_channels_[node_id].receive(frame)) { continue; }
     if (is_sdo && frame.data[0] == WRITE_REPLY && frame.data[1] == 0x90 && frame.data[2] == 0x37 &&
@@ -783,7 +789,7 @@ void MoboticDriver::canFrameCallback(const can_msgs::msg::Frame& frame)
 
     const bool drive_feedback_available =
         driveFeedbackFresh(drive, steady_now) && drive.hasFeedback(VELOCITY_FEEDBACK) &&
-        drive.hasFeedback(POSITION_FEEDBACK);
+        (!positionFeedbackRequired(drive) || drive.hasFeedback(POSITION_FEEDBACK));
 
     all_feedbacks_available = all_feedbacks_available && drive_feedback_available;
 
@@ -792,7 +798,8 @@ void MoboticDriver::canFrameCallback(const can_msgs::msg::Frame& frame)
       continue;
     }
     oldest_motion_stamp_ns = std::min(oldest_motion_stamp_ns, motion_sample_stamp_ns_.at(name)[0]);
-    oldest_motion_stamp_ns = std::min(oldest_motion_stamp_ns, motion_sample_stamp_ns_.at(name)[1]);
+    if (positionFeedbackRequired(drive))
+    { oldest_motion_stamp_ns = std::min(oldest_motion_stamp_ns, motion_sample_stamp_ns_.at(name)[1]); }
 
     feedback_msg.name.emplace_back(drive.id());
     feedback_msg.velocity.push_back(drive.hasFeedback(VELOCITY_FEEDBACK) ? drive.velocityFeedbackRadPerSec() * (drive.isTractionJoint() ? wheel_radius_ : 1.0) : 0.0);
@@ -800,6 +807,11 @@ void MoboticDriver::canFrameCallback(const can_msgs::msg::Frame& frame)
     if (!drive.isTractionJoint())
     {
       feedback_msg.position.push_back(ticksToAngle(drive.feedback(POSITION_FEEDBACK), drive.resolution()));
+    }
+    else if (!traction_position_feedback_)
+    {
+      // Unknown is explicit on the public feedback topic; it is not odometry.
+      feedback_msg.position.push_back(std::numeric_limits<double>::quiet_NaN());
     }
     else
     {
@@ -812,8 +824,10 @@ void MoboticDriver::canFrameCallback(const can_msgs::msg::Frame& frame)
   for (const auto& [name, drive] : drives_)
   {
     (void)drive;
-    for (const auto stamp : motion_sample_stamp_ns_[name])
-    { newest_motion_stamp_ns = std::max(newest_motion_stamp_ns, stamp); }
+    const auto& stamps = motion_sample_stamp_ns_[name];
+    newest_motion_stamp_ns = std::max(newest_motion_stamp_ns, stamps[0]);
+    if (positionFeedbackRequired(drive))
+    { newest_motion_stamp_ns = std::max(newest_motion_stamp_ns, stamps[1]); }
   }
   const double skew_budget = virtual_position_source_ ? sample_skew_budget_ : physical_sample_skew_budget_;
   // Each SDO has its own acquisition time. Re-publication cannot renew an
@@ -825,7 +839,7 @@ void MoboticDriver::canFrameCallback(const can_msgs::msg::Frame& frame)
   }
   const bool coherent = oldest_motion_stamp_ns > published_cycle_ns_ &&
       static_cast<double>(newest_motion_stamp_ns - oldest_motion_stamp_ns) * 1e-9 <= skew_budget &&
-      std::all_of(position_valid_.begin(), position_valid_.end(), [](const auto& item) { return item.second; });
+      allPositionFeedbackValid();
   if (all_feedbacks_available && coherent && feedback_msg.name.size() == drives_.size())
   {
     const rclcpp::Time feedback_stamp(oldest_motion_stamp_ns, ros_now.get_clock_type());
@@ -948,8 +962,9 @@ void MoboticDriver::scheduleFeedbackReads()
       if (start_motion_batch && drive.enabled())
       {
         motion_admitted = true;
-        for (const auto parameter : {POSITION_FEEDBACK, VELOCITY_FEEDBACK})
-        { publishCanFrame(stampFrame(drive.readFeedbackRequest(parameter), "can", now)); }
+        if (positionFeedbackRequired(drive))
+        { publishCanFrame(stampFrame(drive.readFeedbackRequest(POSITION_FEEDBACK), "can", now)); }
+        publishCanFrame(stampFrame(drive.readFeedbackRequest(VELOCITY_FEEDBACK), "can", now));
       }
       // Current is diagnostic, not part of position/velocity coherence or the
       // enable gate. Keep optional telemetry from consuming native-state slots.
@@ -1106,7 +1121,8 @@ void MoboticDriver::feedbackTimerCallback()
 
     publishCanFrame(stampFrame(drive.readFeedbackRequest(VELOCITY_FEEDBACK), "can", this->now()));
 
-    publishCanFrame(stampFrame(drive.readFeedbackRequest(POSITION_FEEDBACK), "can", this->now()));
+    if (positionFeedbackRequired(drive))
+    { publishCanFrame(stampFrame(drive.readFeedbackRequest(POSITION_FEEDBACK), "can", this->now())); }
   }
 
   // This periodic publication also reports startup, disabled, and faulted
@@ -1631,7 +1647,7 @@ void MoboticDriver::enableAllDrives()
   if (virtual_position_source_ && (!allDriveFeedbackFresh(FeedbackFreshness::Clock::now()) ||
       std::any_of(drives_.begin(), drives_.end(), [](const auto& item) {
         return !item.second.initialized() || item.second.hasError();
-      }) || std::any_of(position_valid_.begin(), position_valid_.end(), [](const auto& item) { return !item.second; }))) { return; }
+      }) || !allPositionFeedbackValid())) { return; }
   if (!virtual_position_source_ && !prepareEnableFeedback()) { return; }
   controller_control_started_ = true;
   // A newly admitted enable sequence starts a new transaction: its first
@@ -1745,6 +1761,12 @@ void MoboticDriver::publishSteeringMove(const can_msgs::msg::Frame& profile, con
 
 void MoboticDriver::publishCanFrame(const can_msgs::msg::Frame& frame)
 {
+  if (!traction_position_feedback_ && frame.dlc >= 4 && frame.data[0] == READ_FROM_DEVICE &&
+      frame.data[1] == 0x62 && frame.data[2] == 0x37)
+  {
+    const auto found = sdo_node_names_.find(frame.id - 0x600);
+    if (found != sdo_node_names_.end() && drives_.at(found->second).isTractionJoint()) { return; }
+  }
   if (!virtual_position_source_ && frame.id >= 0x601 && frame.id <= 0x67F)
   {
     const unsigned node = frame.id - 0x600;
@@ -1789,7 +1811,7 @@ void MoboticDriver::advanceStartup()
   if (!steeringAlignmentPending() && published_cycle_ns_ > 0 && allDriveFeedbackFresh(FeedbackFreshness::Clock::now()) &&
       std::all_of(drives_.begin(), drives_.end(), [](const auto& item) {
         return item.second.enabled() && item.second.initialized() && !item.second.hasError();
-      }) && std::all_of(position_valid_.begin(), position_valid_.end(), [](const auto& item) { return item.second; }))
+      }) && allPositionFeedbackValid())
   { startup_.finish(); traction_mode_pending_ = false;
     RCLCPP_INFO(this->get_logger(), "Drive startup complete: fresh enabled-drive feedback acquired."); }
 }
@@ -2169,9 +2191,11 @@ bool MoboticDriver::driveFeedbackFresh(const MoboticDriveCanCommunication& drive
     FeedbackFreshness::Clock::time_point now) const
 {
   return drive.hasNativeStatus() && drive.currentMode() != UNKNOWN &&
-         drive.hasFeedback(POSITION_FEEDBACK) && drive.hasFeedback(VELOCITY_FEEDBACK) &&
-         drive.feedbackFreshness().ready(motion_feedback_timeout_, position_feedback_timeout_,
-                                        status_feedback_timeout_, fault_feedback_timeout_, now) &&
+         (!positionFeedbackRequired(drive) || drive.hasFeedback(POSITION_FEEDBACK)) && drive.hasFeedback(VELOCITY_FEEDBACK) &&
+         drive.feedbackFreshness().fresh(FeedbackFreshness::VELOCITY, motion_feedback_timeout_, now) &&
+         (!positionFeedbackRequired(drive) || drive.feedbackFreshness().fresh(FeedbackFreshness::POSITION, position_feedback_timeout_, now)) &&
+         drive.feedbackFreshness().fresh(FeedbackFreshness::STATUS, status_feedback_timeout_, now) &&
+         drive.feedbackFreshness().fresh(FeedbackFreshness::ERROR_REGISTER, fault_feedback_timeout_, now) &&
          drive.feedbackFreshness().fresh(FeedbackFreshness::CONTROL_MODE, status_feedback_timeout_, now);
 }
 
@@ -2182,7 +2206,8 @@ std::string MoboticDriver::feedbackProblem(const MoboticDriveCanCommunication& d
   if (!feedback.fresh(FeedbackFreshness::STATUS, status_feedback_timeout_, now)) { return "status stale/missing"; }
   if (!feedback.fresh(FeedbackFreshness::CONTROL_MODE, status_feedback_timeout_, now)) { return "control mode stale/missing"; }
   if (!feedback.fresh(FeedbackFreshness::VELOCITY, motion_feedback_timeout_, now)) { return "velocity stale/missing"; }
-  if (!feedback.fresh(FeedbackFreshness::POSITION, position_feedback_timeout_, now)) { return "position stale/missing"; }
+  if (positionFeedbackRequired(drive) && !feedback.fresh(FeedbackFreshness::POSITION, position_feedback_timeout_, now))
+  { return "position stale/missing"; }
   if (!feedback.fresh(FeedbackFreshness::ERROR_REGISTER, fault_feedback_timeout_, now)) { return "error register stale/missing"; }
 
   return "";

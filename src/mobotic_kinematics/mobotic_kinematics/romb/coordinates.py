@@ -4,7 +4,8 @@ import math
 
 class RombContract:
     def __init__(self, modules, steering, traction, mounts, max_speed, profile_speed,
-                 epsilon=.001):
+                 epsilon=.001, traction_position_feedback=True):
+        self.traction_position_feedback = traction_position_feedback
         self.modules = list(modules)
         self.steering = list(steering)
         self.traction = list(traction)
@@ -24,17 +25,27 @@ class RombContract:
     def reset(self):
         self.targets = None
 
-    def indices(self, names, positions, velocities):
+    def indices(self, names, positions, velocities, feedback=False):
         if (len(set(names)) != len(names) or len(positions) != len(names)
                 or len(velocities) != len(names)
                 or not set(self.steering + self.traction).issubset(names)
-                or not all(math.isfinite(v) for v in positions + velocities)):
+                or not all(math.isfinite(v) for v in velocities)
+                or not all(math.isfinite(v) or (
+                    feedback and not self.traction_position_feedback
+                    and name in self.traction and math.isnan(v))
+                    for name, v in zip(names, positions))):
             raise ValueError('Incomplete or non-finite romb joint sample')
         return {name: i for i, name in enumerate(names)}
 
     def feedback_positions(self, names, positions, velocities):
-        indices = self.indices(names, positions, velocities)
+        indices = self.indices(names, positions, velocities, feedback=True)
         output = list(positions)
+        if not self.traction_position_feedback:
+            # ROMB's velocity model uses steering angles and wheel speeds only.
+            # Its unused rotation input needs a finite placeholder; public
+            # joint_states retain NaN to indicate unmeasured traction position.
+            for name in self.traction:
+                output[indices[name]] = 0.0
         for name, mount in zip(self.steering, self.mounts):
             output[indices[name]] += mount
         return output

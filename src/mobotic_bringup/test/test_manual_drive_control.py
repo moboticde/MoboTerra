@@ -10,7 +10,7 @@ from rclpy.time import Time
 from mobotic_bringup.manual_drive_control import ManualDriveControl
 from mobotic_interfaces.msg import OperatorState, ScannerSafetyState, WheelModuleStatus, WheelModuleStatusArray
 from geometry_msgs.msg import TwistStamped
-from sensor_msgs.msg import JointState
+from sensor_msgs.msg import JointState, Joy
 from std_srvs.srv import Trigger
 
 
@@ -98,6 +98,47 @@ def test_startup_and_explicit_neutral_enable(node):
             break
     assert node.phase == 'enabled'
     assert node._motion_source() is None  # commands before completion discarded
+
+
+@pytest.mark.parametrize('bad', ['missing', 'off', 'stale', 'malformed', 'unknown_stop', 'stop'])
+def test_transport_requires_fresh_rp2_and_known_released_stop(node, bad):
+    node.transport_mode = True
+    seed(node, True)
+    node.samples['operator'][0].estop_state_known = True
+    selector = Joy()
+    selector.header.stamp = Time(seconds=node.test_now).to_msg()
+    selector.buttons = [0] * 10 + [1]
+    node._receive('selector', selector)
+    assert node._scanner_gate()[0] and node._operator()
+    node.phase = 'enabled'
+    if bad == 'missing':
+        del node.samples['selector']
+    elif bad == 'off':
+        selector.buttons[10] = 0
+    elif bad == 'stale':
+        selector.header.stamp = Time(seconds=node.test_now - 1).to_msg()
+    elif bad == 'malformed':
+        selector.buttons = [1]
+    elif bad == 'unknown_stop':
+        node.samples['operator'][0].estop_state_known = False
+    else:
+        node.samples['operator'][0].estop_pressed = True
+    node._tick()
+    assert node.phase == 'disabled'
+    assert not node.mode_pub.publish.call_args.args[0].motion_permitted
+    assert not node.operation_pub.publish.call_args.args[0].enable
+
+
+def test_transport_allows_unknown_traction_rotation_but_requires_steering_and_speed(node):
+    joints = seed(node)
+    joints.position[1] = math.nan
+    assert not node._joint_valid(joints)
+    node.traction_position_feedback = False
+    assert node._joint_valid(joints) and node._stationary()
+    joints.position[0] = math.nan
+    assert not node._joint_valid(joints)
+    joints.position[0], joints.velocity[1] = 0., math.nan
+    assert not node._joint_valid(joints)
 
 
 @pytest.mark.parametrize('fault', ['operator', 'feedback', 'clock', 'authority'])

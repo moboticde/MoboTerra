@@ -31,6 +31,21 @@ def full_traction(g, body, targets):
             for x, y, angle, mount in zip(g['wheels_x'], g['wheels_y'], targets, g['wheel_mount_angles'])]
 
 
+@pytest.mark.parametrize('body', [(.2, 0., .03), (0., .2, 0.)])
+def test_normal_and_crab_alignment_use_steering_angles_without_traction_position(body):
+    g = geometry()
+    feedback = sample(g, [0.] * 4)
+    feedback.position[4:] = [math.nan] * 4
+    candidate = model(g, body)
+    with pytest.raises(ValueError):
+        ManualSteering(g).align(candidate, feedback, body)
+    output = ManualSteering(g, traction_position_feedback=False).align(candidate, feedback, body)
+    assert all(math.isfinite(v) for v in output.position + output.velocity)
+    feedback.position[0] = math.nan
+    with pytest.raises(ValueError):
+        ManualSteering(g, traction_position_feedback=False).align(candidate, feedback, body)
+
+
 @pytest.mark.parametrize('body', [(1.,0.,.22827042), (-1.,0.,-.22827042), (2.,0.,-.7),
                                   (.1,0.,.02), (0.,1.,0.), (.6,-.8,0.), (0.,0.,.4), (0.,0.,0.)])
 @pytest.mark.parametrize('limits', [(.3,.2265), (.15,.1), (2.,1.51), (.3,.01)])

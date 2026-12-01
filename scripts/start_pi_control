@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -e
+root="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)"
+source "$root/scripts/setup_pi_control.bash"
+exec bash "$root/scripts/start_MoboTerra" "$@" \
+  pi_control_only:=true start_rviz:=false start_description:=false \
+  start_odometry:=false publish_odom_tf:=false

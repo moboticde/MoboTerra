@@ -51,11 +51,29 @@ def _launch_setup(context):
     start_battery_socketcan = LaunchConfiguration('start_battery_socketcan')
     start_scanners = LaunchConfiguration('start_scanners')
     start_odometry = LaunchConfiguration('start_odometry')
+    pi_control_only = LaunchConfiguration('pi_control_only').perform(context) == 'true'
+    if pi_control_only and any(LaunchConfiguration(name).perform(context) != 'false'
+                               for name in ('start_rviz', 'start_description', 'start_odometry', 'publish_odom_tf')):
+        raise ValueError('pi_control_only requires RViz, description, odometry and odometry TF disabled')
+    drive_filters = '0:0,#1FFFFFFF'
+    if pi_control_only:
+        # The commissioned transport is SDO-only. Battery/PAIL retain their
+        # existing dedicated readers; they do not enter the drive DDS stream.
+        node_ids = [int(str(module[role]['can_node_id']), 0)
+                    for module in cfg.platform['modules'] for role in ('steering', 'traction')]
+        drive_filters = ','.join(f'{base + node:03X}:C00007FF'
+                                 for base in (0x80, 0x580, 0x700) for node in node_ids) + ',#1FFFFFFF'
 
-    manual_only = LaunchConfiguration('control_mode').perform(context) == 'manual_only'
-    if manual_only and start_manual_interface.perform(context) != 'true':
+    transport = LaunchConfiguration('control_mode').perform(context) == 'manual_transport'
+    manual_only = transport or LaunchConfiguration('control_mode').perform(context) == 'manual_only'
+    if transport:
+        if not pi_control_only or any(LaunchConfiguration(name).perform(context) != 'false'
+                for name in ('start_battery', 'start_battery_socketcan', 'start_scanners')):
+            raise ValueError('manual_transport requires pi_control_only:=true and battery/scanner nodes disabled')
+    if (manual_only and start_manual_interface.perform(context) != 'true'
+            and not (transport and stack_type.perform(context) == 'virtual')):
         raise ValueError('manual_only requires start_manual_interface:=true')
-    if (manual_only and stack_type.perform(context) == 'hardware'
+    if (manual_only and not transport and stack_type.perform(context) == 'hardware'
             and start_scanners.perform(context) != 'true'):
         raise ValueError('manual_only requires start_scanners:=true on hardware')
 
@@ -63,6 +81,14 @@ def _launch_setup(context):
     kinematics_config = cfg.parameters('kinematics')
     manual_config = cfg.parameters('manual')
     operator_source = cfg.platform.get('operator', {'source': 'usb'})['source']
+    if transport:
+        if operator_source != 'remdevice':
+            raise ValueError('manual_transport requires the commissioned PAIL operator and physical RP2 selector')
+        driver_config.update(traction_position_feedback=False,
+            max_traction_velocity=min(0.3, driver_config['max_traction_velocity']))
+        kinematics_config.update(traction_position_feedback=False,
+            max_traction_velocity=min(0.3, kinematics_config['max_traction_velocity']))
+        manual_config['max_velocity_linear'] = min(0.3, manual_config['max_velocity_linear'])
     operator_can_interface = LaunchConfiguration('operator_can_interface').perform(context)
     drive_can_interface = can_interface.perform(context)
     if drive_can_interface == 'auto':
@@ -117,7 +143,7 @@ def _launch_setup(context):
                     'from_can_bus_topic': 'can_rx',
                     'to_can_bus_topic': 'can_tx',
                     # Preserve all data traffic and opt in to SocketCAN errors.
-                    'filters': '0:0,#1FFFFFFF',
+                    'filters': drive_filters,
                     # Maximum blocking receive wait, not a frame-rate limit.
                     # Filtered streams can be quiet normally; component
                     # watchdogs report actual stale data independently.
@@ -270,6 +296,7 @@ def _launch_setup(context):
             'scanner_timeout': supervisor_config['safety_timeout'],
             'candidate_timeout': min(0.1, driver_config['watchdog_timeout']),
             'reset_timeout': max(20.0, driver_config['startup_timeout'] + 5.0),
+            **({'transport_mode': True, 'traction_position_feedback': False} if transport else {}),
         }],
     )
 
@@ -401,7 +428,11 @@ def _launch_setup(context):
             condition=_hardware_component_condition(stack_type, start_scanners),
             package='sick_safetyscanners2', executable='sick_safetyscanners2_node',
             name=f'{location}_scanner', namespace=robot_name, output='screen', respawn=True,
-            parameters=[cfg.scanner_parameters(location)],
+            parameters=[{**cfg.scanner_parameters(location), **({
+                'measurement_data': False, 'intrusion_data': False,
+                'general_system_state': True, 'derived_settings': True,
+                'application_io_data': True,
+            } if pi_control_only else {})}],
             remappings=[('scan', f'scanner/{location}/scan'),
                         ('raw_data', f'scanner/{location}/raw_data'),
                         ('output_paths', f'scanner/{location}/output_paths'),
@@ -419,7 +450,8 @@ def _launch_setup(context):
             'monitor_manual': ParameterValue(start_manual_interface, value_type=bool),
             'monitor_odometry': ParameterValue(start_odometry, value_type=bool),
             'monitor_scanners': ParameterValue(PythonExpression([
-                "'", stack_type, "' == 'hardware' and '", start_scanners, "' == 'true'"
+                "'", stack_type, "' == 'hardware' and '", start_scanners, "' == 'true' and '",
+                'false' if pi_control_only else 'true', "' == 'true'"
             ]), value_type=bool),
         }],
     )
@@ -438,7 +470,8 @@ def _launch_setup(context):
         arguments=['-d', rviz_config] if rviz_config else [],
         remappings=[('/tf', 'tf'), ('/tf_static', 'tf_static')])
     scanner_projection = Node(
-        condition=_hardware_component_condition(stack_type, start_scanners),
+        condition=_hardware_component_condition(stack_type, start_scanners,
+                                               'false' if pi_control_only else 'true'),
         package='mobotic_scanner_projection', executable='scanner_evaluation_projection',
         name='scanner_evaluation_projection', namespace=robot_name,
         output='screen', respawn=True, respawn_delay=1.0)
@@ -446,7 +479,7 @@ def _launch_setup(context):
         name='scanner_safety_adapter', namespace=robot_name, output='screen',
         condition=_hardware_component_condition(stack_type, start_scanners),
         parameters=[{'status_timeout': supervisor_config['safety_timeout'],
-                     'scanner_input_suffix': 'evaluation_data'}],
+                     'scanner_input_suffix': 'raw_data' if pi_control_only else 'evaluation_data'}],
         respawn=True, respawn_delay=1.0)
 
     return resolved + [
@@ -456,7 +489,7 @@ def _launch_setup(context):
         virtual_driver,
         *virtual_drives,
         virtual_fleet,
-        mock_platform_state,
+        *([] if transport else [mock_platform_state]),
         *kinematics,
         odometry,
         joystick,
@@ -466,7 +499,7 @@ def _launch_setup(context):
         manual_control,
         battery_monitor,
         *scanners,
-        diagnostics,
+        *([] if transport else [diagnostics]),
         manual_drive_control if manual_only else supervisor,
         description,
         rviz,
@@ -477,10 +510,11 @@ def _launch_setup(context):
 
 def generate_launch_description():
     arguments = common_arguments() + [
+        DeclareLaunchArgument('pi_control_only', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('virtual_drive_transport', default_value='processes', choices=['processes', 'fleet'],
                               description='Virtual CAN topology; fleet keeps all models in one process'),
         DeclareLaunchArgument('control_mode', default_value='supervised',
-                              choices=['supervised', 'manual_only'],
+                              choices=['supervised', 'manual_only', 'manual_transport'],
                               description='Explicit manual-only test authority; independent hardware safety required'),
         DeclareLaunchArgument('kinematics_backend', default_value='romb', choices=['romb'],
                               description='Original customer ROMB kinematics'),

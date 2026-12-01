@@ -1,0 +1,81 @@
+name: MoboTerra manual transport ARM64
+
+on:
+  push:
+    branches: [manual-simple]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-arm64-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check deployment, steering and launch contracts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install pytest PyYAML xacro
+          PYTHONPATH=src/mobotic_config:src/mobotic_kinematics .ci-venv/bin/python -m pytest -q \
+            deploy/tests src/mobotic_bringup/test/test_socketcan_launch.py \
+            src/mobotic_kinematics/test/test_exclusive_manual_steering.py \
+            src/mobotic_kinematics/test/test_romb_kinematics_contract.py
+          bash -n scripts/start_manual_transport
+          bash -n scripts/start_MoboTerra
+          bash -n tools/pi/install_manual_native.sh
+      - name: Build ARM64 and run full ROS and physical-driver model tests
+        run: |
+          docker build --platform linux/arm64 --file deploy/Dockerfile --target builder \
+            --tag moboterra-manual-builder .
+      - name: Package minimal runtime and exercise manual driving virtually
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:manual-arm64-$GITHUB_SHA"
+          docker build --platform linux/arm64 --file deploy/Dockerfile.manual \
+            --build-arg VCS_REF="$GITHUB_SHA" --build-arg BUILD_DATE="$(date -u +%FT%TZ)" \
+            --tag "$image" .
+          docker run --rm --network none --cpus=2 --memory=2g --memory-swap=2g \
+            --env ROS_DOMAIN_ID=194 "$image" python3 /opt/moboterra-checks/manual_transport_smoke.py
+          docker image inspect "$image" --format '{{json .}}' > image-inspect.json
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image" | tee image-push.txt
+          digest=$(awk '$2 == "digest:" {print $3}' image-push.txt)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          jq -n --arg commit "$GITHUB_SHA" --arg image "ghcr.io/${GITHUB_REPOSITORY,,}@$digest" \
+            '{commit:$commit,image:$image,architecture:"arm64",profile:"manual-transport",max_speed_mps:0.3}' > release.json
+          package="moboterra-manual-arm64-$GITHUB_SHA"
+          mkdir -p "$package/checks"
+          container=$(docker create "$image")
+          docker cp "$container:/opt/moboterra" "$package/overlay"
+          docker cp "$container:/opt/moboterra-romb" "$package/romb"
+          docker cp "$container:/opt/moboterra-project/scripts" "$package/scripts"
+          docker cp "$container:/opt/moboterra-project/tools" "$package/tools"
+          docker cp "$container:/opt/moboterra-project/config" "$package/config"
+          docker cp "$container:/opt/moboterra-checks/." "$package/checks/"
+          docker rm "$container"
+          cp tools/pi/install_manual_native.sh "$package/install-native.sh"
+          cp docs/MANUAL_TRANSPORT.md "$package/README.md"
+          printf '%s\n' "$GITHUB_SHA" > "$package/BUILD_COMMIT"
+          tar -czf "$package.tar.gz" "$package"
+          sha256sum "$package.tar.gz" > SHA256SUMS
+      - name: Publish prebuilt manual image and native ARM64 package
+        run: |
+          gh release create "manual-arm64-$GITHUB_SHA" release.json image-inspect.json \
+            "moboterra-manual-arm64-$GITHUB_SHA.tar.gz" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Manual transport ARM64 $GITHUB_SHA" --prerelease --latest=false \
+            --notes 'Manual normal/crab steering with measured steering angles and wheel velocities, 0.3 m/s ceiling. No traction position polling, supervisor, Vanguard, scanners, RViz, odometry or TF. STOP, physical RP2 and explicit B2 rearm remain required. Native archive uses the existing host Jazzy runtime; hardware validation remains required.'

@@ -14,7 +14,7 @@ def runtime_command(arguments, runtime=None):
     loader = root / 'usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2'
     binary = root / 'opt/ros/jazzy/lib/agv_kinematics/agv_kinematics'
     manifest = runtime / 'manifest.json'
-    profiles = runtime / 'udp-only.xml'
+    profiles = Path(os.environ.get('MOBOTERRA_ROMB_DDS_PROFILE', runtime / 'udp-only.xml')).expanduser().resolve()
     if not manifest.is_file():
         raise RuntimeError(f'Romb runtime is incomplete: {manifest}')
     record = json.loads(manifest.read_text())

@@ -22,6 +22,93 @@ namespace = {'generate_launch_description': resolved_factory(SOURCE)}
 
 
 class SocketCanLaunchTest(unittest.TestCase):
+    def test_manual_transport_has_only_control_nodes_and_caps_at_driver(self):
+        actions, context = resolve(factory(SOURCE)(), dict(
+            control_mode='manual_transport', pi_control_only='true', start_rviz='false',
+            start_description='false', start_odometry='false', publish_odom_tf='false',
+            start_battery='false', start_battery_socketcan='false', start_scanners='false'))
+        active = {a.kwargs['name']: a for a in actions if a.kind == 'Node'
+                  and ('condition' not in a.kwargs or a.kwargs['condition'].perform(context))}
+        self.assertEqual(set(active), {'mobotic_driver', 'romb_kinematics_original',
+            'mobotic_kinematics', 'operator', 'manual_drive_control'})
+        driver = active['mobotic_driver'].kwargs['parameters'][0]
+        self.assertFalse(driver['traction_position_feedback'])
+        self.assertLessEqual(driver['max_traction_velocity'], .3)
+        adapter = active['mobotic_kinematics'].kwargs['parameters'][0]
+        self.assertFalse(adapter['traction_position_feedback'])
+        self.assertLessEqual(adapter['max_traction_velocity'], .3)
+        controller = active['manual_drive_control'].kwargs['parameters'][0]
+        self.assertTrue(controller['transport_mode'])
+        self.assertFalse(controller['traction_position_feedback'])
+        self.assertLessEqual(controller['max_velocity_linear'], .3)
+
+    def test_manual_transport_rejects_mixed_full_stack_configuration(self):
+        with self.assertRaisesRegex(ValueError, 'manual_transport requires'):
+            resolve(factory(SOURCE)(), dict(control_mode='manual_transport'))
+
+    def pi_profile(self):
+        return resolve(factory(SOURCE)(), dict(pi_control_only='true', start_rviz='false',
+            start_description='false', start_odometry='false', publish_odom_tf='false'))
+
+    def test_pi_profile_retains_safety_and_control_parameters(self):
+        def normalized(value):
+            if isinstance(value, dict):
+                return {k: normalized(v) for k, v in value.items()}
+            if isinstance(value, (list, tuple)):
+                return [normalized(v) for v in value]
+            if hasattr(value, 'kind'):
+                return value.kind, normalized(value.args), normalized(value.kwargs)
+            return value
+        ordinary, _ = resolve(factory(SOURCE)(), dict(start_rviz='false', start_description='false',
+                                                    start_odometry='false', publish_odom_tf='false'))
+        pi, context = self.pi_profile()
+        for name in ('mobotic_driver', 'mobotic_supervisor', 'operator', 'vanguard_battery_monitor'):
+            before = next(a for a in ordinary if a.kind == 'Node' and a.kwargs['name'] == name)
+            after = next(a for a in pi if a.kind == 'Node' and a.kwargs['name'] == name)
+            self.assertEqual(normalized(before.kwargs['parameters']), normalized(after.kwargs['parameters']))
+        adapter = next(a for a in pi if a.kind == 'Node' and a.kwargs['name'] == 'scanner_safety_adapter')
+        self.assertTrue(adapter.kwargs['condition'].perform(context))
+        self.assertEqual(adapter.kwargs['parameters'][0]['scanner_input_suffix'], 'raw_data')
+        # Field telemetry is still checked by this adapter and the supervisor;
+        # only the redundant LaserScan diagnostic subscription is omitted.
+        before = next(a for a in ordinary if a.kind == 'Node' and a.kwargs['name'] == 'platform_diagnostics')
+        after = next(a for a in pi if a.kind == 'Node' and a.kwargs['name'] == 'platform_diagnostics')
+        self.assertEqual(before.kwargs['parameters'][0], after.kwargs['parameters'][0])
+        for key in ('host_state_path', 'monitor_manual', 'monitor_odometry'):
+            self.assertEqual(normalized(before.kwargs['parameters'][1][key]),
+                             normalized(after.kwargs['parameters'][1][key]))
+        monitor = after.kwargs['parameters'][1]['monitor_scanners'].args[0]
+        self.assertFalse(monitor.perform(context))
+
+    def test_pi_profile_removes_bulk_scan_payloads_and_projection(self):
+        actions, context = self.pi_profile()
+        projection = next(a for a in actions if a.kind == 'Node' and a.kwargs['name'] == 'scanner_evaluation_projection')
+        self.assertFalse(projection.kwargs['condition'].perform(context))
+        scanners = [a for a in actions if a.kind == 'Node' and a.kwargs.get('package') == 'sick_safetyscanners2']
+        self.assertEqual(len(scanners), 2)
+        for scanner in scanners:
+            self.assertTrue(scanner.kwargs['condition'].perform(context))
+            params = scanner.kwargs['parameters'][0]
+            self.assertFalse(params['measurement_data'] or params['intrusion_data'])
+            self.assertTrue(params['application_io_data'] and params['general_system_state'] and params['derived_settings'])
+            self.assertEqual(params['skip'], 0)
+
+    def test_pi_driver_filter_keeps_drive_responses_errors_and_heartbeats(self):
+        actions, _ = self.pi_profile()
+        group = next(a for a in actions if a.kind == 'GroupAction' and any(
+            child.kind == 'IncludeLaunchDescription' and
+            child.args[0].args[0].args[0][-1] == 'sdo_socket_can_bridge.launch.py'
+            for child in a.kwargs['actions']))
+        include = next(a for a in group.kwargs['actions'] if a.kind == 'IncludeLaunchDescription')
+        filters = set(dict(include.kwargs['launch_arguments'])['filters'].split(','))
+        expected = {f'{base + node:03X}:C00007FF' for base in (0x80, 0x580, 0x700) for node in range(1, 9)}
+        self.assertEqual(filters, expected | {'#1FFFFFFF'})
+        self.assertNotIn('0:0', filters)
+
+    def test_pi_profile_rejects_optional_publishers(self):
+        with self.assertRaisesRegex(ValueError, 'requires RViz'):
+            resolve(factory(SOURCE)(), dict(pi_control_only='true'))
+
     def test_light_fleet_launch_has_all_models_without_optional_publishers(self):
         generate = factory(SOURCE)
         generate.__globals__['render_description'] = Mock(side_effect=AssertionError('description rendered'))

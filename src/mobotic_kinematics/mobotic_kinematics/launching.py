@@ -20,6 +20,8 @@ def romb_kinematics_nodes(node_factory, namespace, config):
         'module_names', 'steering_joint_names', 'traction_joint_names',
         'wheel_mount_angles', 'max_steering_velocity', 'max_traction_velocity',
         'minimum_linear_speed', 'cmd_vel_timeout', 'joint_feedback_timeout', 'output_frame_id')}
+    if 'traction_position_feedback' in config:
+        adapter_parameters['traction_position_feedback'] = config['traction_position_feedback']
     return [
         node_factory(package='mobotic_kinematics', executable='romb_kinematics',
             name='romb_kinematics_original', namespace=namespace,
