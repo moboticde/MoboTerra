@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import pytest
 
 import rclpy
 from geometry_msgs.msg import TwistStamped
@@ -15,7 +16,8 @@ from mobotic_kinematics.launching import kinematics_nodes
 from mobotic_kinematics.romb.runtime import runtime_command
 
 
-def test_original_solver_and_adapter_roundtrip(monkeypatch):
+@pytest.mark.parametrize('traction_position_feedback', [True, False])
+def test_original_solver_and_adapter_roundtrip(monkeypatch, traction_position_feedback):
     # Match the solver's UDP transport in every participant.
     # ROS_LOCALHOST_ONLY would override the explicit DDS discovery settings.
     _, romb_env = runtime_command([])
@@ -25,6 +27,7 @@ def test_original_solver_and_adapter_roundtrip(monkeypatch):
                  'FASTDDS_DEFAULT_PROFILES_FILE', 'FASTRTPS_DEFAULT_PROFILES_FILE'):
         monkeypatch.setenv(name, romb_env[name])
     config = Configuration().parameters('kinematics')
+    config['traction_position_feedback'] = traction_position_feedback
     namespace = '/romb_solver_test'
     definitions = kinematics_nodes(lambda **kw: kw, namespace, config)
     processes = []
@@ -51,6 +54,8 @@ def test_original_solver_and_adapter_roundtrip(monkeypatch):
                 msg.name = steering + traction
                 msg.position = ([-mount for mount in config['wheel_mount_angles']] + [0.] * len(traction)
                                 if forward_feedback else [0.] * len(msg.name))
+                if not traction_position_feedback:
+                    msg.position[len(steering):] = [math.nan] * len(traction)
                 msg.velocity = [0.] * len(steering) + ([.12] * len(traction) if forward_feedback else [0.] * len(traction))
                 feedback.publish(msg); last_feedback = time.monotonic()
             rclpy.spin_once(node, timeout_sec=.005)

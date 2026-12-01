@@ -1349,7 +1349,8 @@ void MoboticDriver::wheelModuleCommandCallback(const mobotic_interfaces::msg::Wh
     for (const auto& [name, drive] : drives_)
     {
       (void)name;
-      observations.push_back({drive.feedbackFreshness().motionFresh(motion_feedback_timeout_, position_feedback_timeout_, steady_now),
+      observations.push_back({drive.feedbackFreshness().fresh(FeedbackFreshness::VELOCITY, motion_feedback_timeout_, steady_now) &&
+          (!positionFeedbackRequired(drive) || drive.feedbackFreshness().fresh(FeedbackFreshness::POSITION, position_feedback_timeout_, steady_now)),
           drive.feedbackFreshness().fresh(FeedbackFreshness::VELOCITY, motion_feedback_timeout_, steady_now),
           drive.velocityFeedbackRadPerSec(),
           drive.hasNativeStatus() && drive.feedbackFreshness().fresh(FeedbackFreshness::STATUS, status_feedback_timeout_, steady_now), drive.enabled()});
@@ -1741,8 +1742,8 @@ void MoboticDriver::initializeAllDrives()
     configuration_[name].start(std::move(frames));
     // Obtain the existing controller's value immediately. Never access or reset
     // the encoder directly; subsequent SDO polls supply cyclic updates.
-    if (virtual_position_source_)
-    { pub_can_frames_->publish(stampFrame(drive.readFeedbackRequest(POSITION_FEEDBACK), "can", this->now())); }
+    if (virtual_position_source_ && positionFeedbackRequired(drive))
+    { publishCanFrame(stampFrame(drive.readFeedbackRequest(POSITION_FEEDBACK), "can", this->now())); }
   }
 }
 
