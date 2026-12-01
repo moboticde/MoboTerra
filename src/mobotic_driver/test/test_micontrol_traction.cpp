@@ -612,16 +612,28 @@ int main(int argc, char** argv)
         require(steering_read && traction_velocity_read, "steering angle and traction velocity are acquired");
       };
       check_positions();
+      const auto motion_begin = transmitted.size();
       speed = .2; moving = true;
       spin_until([] { return false; }, 1.0);
       require(all([](const auto& m) { return m.enabled && m.feedback_fresh && m.position_valid; }),
           "velocity-only feedback stays coherent during motion");
+      require(std::any_of(transmitted.begin() + motion_begin, transmitted.end(), [](const Frame& frame) {
+        return frame.id >= 0x602 && frame.id <= 0x608 && frame.id % 2 == 0 &&
+            frame.data[0] != READ_FROM_DEVICE && shortFromFrame(frame, 1) == 0x3300 && intFromFrame(frame, 4) != 0;
+      }), "the fresh velocity-only driver sends real traction speed targets");
       check_positions();
+      const auto stale_begin = transmitted.size();
       drop_motion_sdos = true;
+      require(spin_until([&] { return all([](const auto& m) { return !m.feedback_fresh; }) &&
+          std::any_of(transmitted.begin() + stale_begin, transmitted.end(), [](const Frame& frame) {
+            return frame.id >= 0x602 && frame.id <= 0x608 && frame.id % 2 == 0 &&
+                frame.data[0] != READ_FROM_DEVICE && shortFromFrame(frame, 1) == 0x3300 && intFromFrame(frame, 4) == 0;
+          }); }, 3.0), "missing steering/velocity feedback blocks motion and sends zero targets");
+      lease = false; moving = false;
       require(spin_until([&] { return all([](const auto& m) { return !m.enabled; }); }, 3.0),
-          "missing steering/velocity feedback still disables every drive");
+          "withdrawing the manual authority disables every drive");
       check_positions();
-      std::cout << "PASS: physical SDO transport without traction position reads; measured steering, velocity and stale-feedback disable\n";
+      std::cout << "PASS: physical SDO transport without traction position reads; measured steering/velocity, stale-feedback stop and authority-loss disable\n";
       rclcpp::shutdown(); return 0;
     }
     if (startup_hold_only)
