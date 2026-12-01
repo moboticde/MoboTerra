@@ -55,7 +55,7 @@ def test_original_solver_and_adapter_roundtrip(monkeypatch, traction_position_fe
                 msg.position = ([-mount for mount in config['wheel_mount_angles']] + [0.] * len(traction)
                                 if forward_feedback else [0.] * len(msg.name))
                 if not traction_position_feedback:
-                    msg.position[len(steering):] = [math.nan] * len(traction)
+                    msg.position = list(msg.position[:len(steering)]) + [math.nan] * len(traction)
                 msg.velocity = [0.] * len(steering) + ([.12] * len(traction) if forward_feedback else [0.] * len(traction))
                 feedback.publish(msg); last_feedback = time.monotonic()
             rclpy.spin_once(node, timeout_sec=.005)
