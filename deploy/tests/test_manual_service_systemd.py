@@ -21,6 +21,7 @@ pytestmark = pytest.mark.skipif(sys.platform != 'linux' or os.environ.get('MOBOT
 def test_systemd_boot_enable_usb_replug_crash_and_orphan_cleanup(tmp_path):
     runtime = tmp_path / 'runtime'
     (runtime / 'scripts').mkdir(parents=True)
+    (runtime / 'runtime').mkdir()
     config = runtime / 'overlay/share/mobotic_config/config/platform.yaml'
     config.parent.mkdir(parents=True)
     config.write_text('can:\n  drives:\n    interface: can0\n    bitrate: 500000\n')
@@ -48,10 +49,10 @@ def current(interface):
 def prepare(runtime, serial=''):
     assert os.geteuid()==0
     if current('can0') is None: raise RuntimeError('simulated unplugged USB')
-    event('prepare')
+    with m.stopped_lock(runtime): event('prepare')
 def disable(runtime, if_present=False):
     assert os.geteuid()!=0
-    event('post-disable' if if_present else 'pre-disable')
+    with m.stopped_lock(runtime): event('post-disable' if if_present else 'pre-disable')
 m.prepare, m.disable, m.current_link = prepare, disable, current
 m.critical_processes = lambda: True
 if sys.argv[-1]=='run':
@@ -91,8 +92,12 @@ while True: time.sleep(.05)
     unit.write_text(text)
     destination = '/etc/systemd/system/' + unit_name
     def manager(*args):
-        return subprocess.run(['sudo', '-n', 'systemctl', *args], check=True,
-                              capture_output=True, text=True, timeout=70)
+        result = subprocess.run(['sudo', '-n', 'systemctl', *args],
+                                capture_output=True, text=True, timeout=70)
+        if result.returncode:
+            journal = subprocess.run(['sudo','-n','journalctl','-u',unit_name,'--no-pager'], capture_output=True,text=True)
+            raise AssertionError(result.stdout + result.stderr + '\n' + journal.stdout + '\n' + text)
+        return result
     def records(kind):
         return [r for line in events.read_text().splitlines() if (r := json.loads(line))['kind'] == kind]
     def wait(predicate, seconds=15):

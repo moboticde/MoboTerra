@@ -107,6 +107,25 @@ def test_process_guard_detects_orphaned_senders_and_launches(tmp_path):
     assert {pid for pid, _ in service.stack_processes(tmp_path)} == {123, 124}
 
 
+def test_process_health_is_local_to_the_service_and_includes_all_three_receivers(tmp_path, monkeypatch):
+    own = b'0::/system.slice/moboterra-manual.service\n'
+    monkeypatch.setattr(service.os, 'getpid', lambda: 999)
+    def process(pid, name, group=own):
+        folder = tmp_path / str(pid)
+        folder.mkdir(exist_ok=True)
+        folder.joinpath('cgroup').write_bytes(group)
+        folder.joinpath('cmdline').write_bytes(b'/usr/bin/python3\0/overlay/lib/' + name.encode() + b'\0')
+    process(999, 'manual_service.py')
+    for pid, name in enumerate(sorted(service.CRITICAL), start=1000):
+        process(pid, name)
+    process(2000, service.RECEIVER)
+    process(2001, service.RECEIVER)
+    process(2002, service.RECEIVER, b'0::/system.slice/another-robot.service\n')
+    assert not service.critical_processes(tmp_path)
+    process(2002, service.RECEIVER)
+    assert service.critical_processes(tmp_path)
+
+
 @pytest.mark.parametrize('failure', ['unplug', 'reenumeration', 'busoff', 'graph', 'exit'])
 def test_running_stack_is_stopped_on_fault_and_never_automatically_enabled(tmp_path, monkeypatch, failure):
     root = runtime(tmp_path)
