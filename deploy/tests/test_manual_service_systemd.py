@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(sys.platform != 'linux' or os.environ.get('MOBOT
 
 
 def test_systemd_boot_enable_usb_replug_crash_and_orphan_cleanup(tmp_path):
-    runtime = tmp_path / 'runtime'
+    runtime = tmp_path / 'runtime with spaces'
     (runtime / 'scripts').mkdir(parents=True)
     (runtime / 'runtime').mkdir()
     config = runtime / 'overlay/share/mobotic_config/config/platform.yaml'

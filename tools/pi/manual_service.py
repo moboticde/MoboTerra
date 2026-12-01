@@ -302,6 +302,8 @@ def quote(value):
 
 
 def unit(runtime, user, home, helper='/usr/local/lib/moboterra-manual-service/manual_service.py', serial=''):
+    if any(ord(c) < 32 for value in (runtime, user, home, helper, serial) for c in str(value)):
+        raise ValueError('Service paths and identity must not contain control characters')
     common = f'{quote(helper)} --runtime {quote(runtime)}'
     pinned = f' --serial {quote(serial)}' if serial else ''
     return f'''[Unit]
@@ -314,7 +316,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=exec
 User={user}
-WorkingDirectory={quote(runtime)}
+WorkingDirectory={str(runtime).replace('%', '%%')}
 Environment={quote('HOME=' + str(home))} PYTHONUNBUFFERED=1
 ExecStartPre=+/usr/bin/python3 {common} prepare{pinned}
 ExecStart=/usr/bin/python3 {common} run

@@ -170,3 +170,4 @@ def test_unit_retries_boot_and_cleans_all_sessions_before_reconfiguration():
 def test_unit_paths_are_quoted_without_expanding_systemd_specifiers():
     text = service.unit('/home/robot/Mobo Terra%test', 'robot', '/home/robot')
     assert '"/home/robot/Mobo Terra%%test"' in text
+    assert 'WorkingDirectory=/home/robot/Mobo Terra%%test\n' in text
