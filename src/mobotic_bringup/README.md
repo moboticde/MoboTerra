@@ -179,11 +179,11 @@ The supervisor continuously requests enable when safety and aggregate battery
 state are fresh and ready with valid SOC. SOC below 20% is a warning only and
 does not block startup, motion or B2 recovery. Missing/invalid telemetry, HV loss
 and battery faults still request stop + disable. Enable releases hardware brakes according to the machine wiring;
-independent brake feedback is unknown. Enable does not require a joystick deadman.
+independent brake feedback is unknown.
 
 Motion additionally requires enabled, fresh, fault-free wheel feedback and a
 valid selected command source. Manual motion requires a fresh connected/active
-joystick source, but no held button in the default USB profile. Ackermann uses left steering plus right forward/reverse; crab uses only the right
+joystick source. Ackermann uses left steering plus right forward/reverse; crab uses only the right
 stick. The first steering input owns the family until neutral and measured stop;
 crab wins simultaneous input. Limits are +/-45 degrees in Ackermann and +/-90
 degrees in crab. Steering profiles track individual targets while manual traction

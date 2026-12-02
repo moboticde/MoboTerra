@@ -149,6 +149,7 @@ class DriveStartupTest(unittest.TestCase):
         node = self.node
         node.reset_started_at = harness.Time(9.9)
         node.reset_timeout = 5.0
+        node.reset_admission_timeout = 2.0
         node.reset_id = 1
         node.fault_codes = {'DRIVE_FAULT:front'}
         for module in node.wheel_status.modules:

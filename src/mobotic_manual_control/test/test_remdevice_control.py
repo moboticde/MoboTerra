@@ -170,14 +170,13 @@ class RemdeviceControlTest(unittest.TestCase):
         self.assertFalse(self.resets or self.node.mode_publisher.messages or self.node.can_publisher.messages)
         self.assertIsNotNone(json.loads(self.node.raw_publisher.messages[-1].data)['digital'])
 
-    def test_neutral_then_stick_drives_without_hold_button(self):
+    def test_neutral_then_stick_activates_manual_command(self):
         self.pair(speed=255)
         self.assertFalse(self.state().command_active)
         self.pair()
         self.pair(speed=255)
         state = self.state()
         self.assertTrue(state.connected and state.command_active and state.estop_state_known)
-        self.assertFalse(state.deadman_pressed or state.deadman_state_known)
         self.assertGreater(self.node.command[0], 0)
 
     def measured_pair(self, *, steer=0, crab=0, speed=0, status=0x28):

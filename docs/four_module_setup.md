@@ -36,8 +36,8 @@ Returning controls to neutral can command steering home at up to 1.2 rad/s after
 traction standstill. These are configured software values,
 not measured accuracy or physical stopping-time guarantees.
 
-The PAIL mapping is marked verified in source. No held deadman is configured;
-the source has `require_enable_interlock: false` and `require_neutral_rearm: false`.
+The PAIL mapping is marked verified in source. The source has
+`require_enable_interlock: false` and `require_neutral_rearm: false`.
 B2 admission still requires neutral controls. Confirm installed controls and
 radio-loss behavior during commissioning.
 

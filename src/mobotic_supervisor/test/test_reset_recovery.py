@@ -366,6 +366,42 @@ class ResetRecoveryTest(unittest.TestCase):
                 else:
                     self.assertIsNotNone(self.node.reset_started_at)
 
+    def test_missing_driver_admission_expires_early_and_a_fresh_b2_can_retry(self):
+        self.assertTrue(self.request().success)
+        self.inputs(12.99, fault=0)
+        self.node._control()
+        self.assertEqual(self.node.module_command_publisher.messages[-1].reset_id, 1)
+        self.assertFalse(self.node.module_command_publisher.messages[-1].enable)
+
+        self.inputs(13, fault=0)
+        self.node._control()
+        self.assertIsNone(self.node.reset_started_at)
+        self.assertIn('RESET_ADMISSION_TIMEOUT', self.node.fault_codes)
+        self.assertIn('timed out waiting for the driver to acknowledge B2',
+                      self.node._operator_wait_status(self.platform.now))
+        self.assertEqual(self.node.module_command_publisher.messages[-1].reset_id, 0)
+        self.assertFalse(self.node.module_command_publisher.messages[-1].enable)
+
+        self.assertTrue(self.node._enable_drives_service(None, SimpleNamespace()).success)
+        self.inputs(13.1, fault=0, ack=True)
+        for module in self.node.wheel_status.modules:
+            module.reset_id = 1
+        self.node._control()
+        self.assertEqual(self.node.module_command_publisher.messages[-1].reset_id, 2)
+        self.assertFalse(self.node.module_command_publisher.messages[-1].enable)
+
+        self.inputs(13.2, fault=0, ack=True)
+        self.node._control()
+        self.assertTrue(self.node.module_command_publisher.messages[-1].enable)
+        self.assertFalse(self.fixture.publish_state().motion_permitted)
+
+        for stamp in (13.3, 13.6):
+            self.inputs(stamp, enabled=True, motion=True, fault=0, ack=True)
+            self.node._control()
+        self.assertIsNone(self.node.reset_started_at)
+        self.assertFalse(self.node.fault_codes)
+        self.assertFalse(self.platform.states[-1][2])
+
     def test_frozen_zero_samples_cannot_complete_post_reset_standstill(self):
         self.acknowledge()
         self.inputs(11.2, enabled=True, motion=True, fault=0, ack=True)

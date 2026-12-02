@@ -51,6 +51,7 @@ class MockPlatformState(Node):
         battery.system_ready = True
         battery.high_voltage_connected = True
         battery.minimum_percentage = 1.0
+        battery.minimum_percent = 100
         battery.status_message = 'virtual battery ready (mock state)'
         self.battery_publisher.publish(battery)
 

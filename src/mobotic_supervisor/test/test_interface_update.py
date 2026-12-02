@@ -31,6 +31,7 @@ class InterfaceUpdateTest(unittest.TestCase):
         self.node.requested_mode = self.node.selected_mode
         self.node._source_gate = lambda now, **kwargs: (True, 'ready')
         self.node.reset_timeout = 5.0
+        self.node.reset_admission_timeout = 2.0
 
     def publish_state(self, permitted=True):
         with patch.dict(harness.namespace, VehicleModeState=State):

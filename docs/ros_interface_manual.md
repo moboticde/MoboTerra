@@ -252,9 +252,9 @@ explicit request. Old motion commands are discarded.
 
 ## Current sensor and operator policies
 
-The current profile marks its PAIL mapping verified. It has no held deadman and
-sets `require_neutral_rearm: false`; neutral controls are still required for B2
-admission. `require_enable_interlock: false` does not establish a universal
+The current profile marks its PAIL mapping verified and sets
+`require_neutral_rearm: false`. B2 admission still requires neutral controls.
+`require_enable_interlock: false` does not establish a universal
 all-mode operator interlock. MANUAL needs valid operator input; the configured
 RP2 selector still gates both autonomous modes. Known physical STOP and the
 independent safety wiring must be tested on the delivered vehicle.

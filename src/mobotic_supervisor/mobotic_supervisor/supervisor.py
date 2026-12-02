@@ -40,6 +40,7 @@ class MoboticSupervisor(Node):
         self.declare_parameter('initial_mode', 'manual')
         self.declare_parameter('startup_grace', 10.0)
         self.declare_parameter('reset_timeout', 20.0)
+        self.declare_parameter('reset_admission_timeout', 2.0)
         self.declare_parameter('required_health_sources', Parameter.Type.STRING_ARRAY)
         self.declare_parameter('health_timeout', 0.3)
         self.declare_parameter('health_input_timeout', 0.5)
@@ -169,7 +170,9 @@ class MoboticSupervisor(Node):
         self.started_at = self.get_clock().now()
         self.startup_grace = float(self.get_parameter('startup_grace').value)
         self.reset_timeout = float(self.get_parameter('reset_timeout').value)
-        if not all(math.isfinite(v) and v > 0 for v in (self.startup_grace, self.reset_timeout)):
+        self.reset_admission_timeout = float(self.get_parameter('reset_admission_timeout').value)
+        if not all(math.isfinite(v) and v > 0 for v in (
+                self.startup_grace, self.reset_timeout, self.reset_admission_timeout)):
             raise ValueError('startup/reset timeouts must be positive and finite')
         self.supervisor_instance = str(uuid.uuid4())
         self.authority_generation = 1
@@ -1130,8 +1133,10 @@ class MoboticSupervisor(Node):
         faults = getattr(self, 'fault_codes', set())
         failed = [m.name for m in self.wheel_status.modules if getattr(m, 'startup_failed', False)]
         drive_faults = [f'{m.name}=0x{m.error_code:X}' for m in self.wheel_status.modules if m.error_code]
-        if failed or 'RESET_TIMEOUT' in faults or 'MODE_TRANSITION_TIMEOUT' in faults or drive_faults:
+        admission_timed_out = 'RESET_ADMISSION_TIMEOUT' in faults
+        if failed or admission_timed_out or 'RESET_TIMEOUT' in faults or 'MODE_TRANSITION_TIMEOUT' in faults or drive_faults:
             detail = ('drive startup interrupted/failed: ' + ', '.join(failed) if failed else
+                      'timed out waiting for the driver to acknowledge B2' if admission_timed_out else
                       'drive recovery timed out' if 'RESET_TIMEOUT' in faults else
                       'mode transition timed out' if 'MODE_TRANSITION_TIMEOUT' in faults else
                       'drive controller fault: ' + ', '.join(drive_faults))
@@ -2029,8 +2034,9 @@ class MoboticSupervisor(Node):
                        (self.joint_state, self.measured_velocity)) if stationary else 0
         sustained = (stationary and self.standstill_since is not None and
                      proof_ns - self.standstill_since.nanoseconds >= int(self.transition_duration * 1e9))
+        driver_started = self._reset_started_by_driver(now)
         acknowledged = self._reset_acknowledged(now)
-        if self._reset_started_by_driver(now):
+        if driver_started:
             if any(getattr(m, 'startup_pending', False) for m in self.wheel_status.modules):
                 self.reset_startup_seen_id = self.reset_id
             if (getattr(self, 'reset_startup_seen_id', 0) == self.reset_id and
@@ -2044,7 +2050,13 @@ class MoboticSupervisor(Node):
         if elapsed < 0 or elapsed >= int(self.reset_timeout * 1e9):
             self.reset_started_at = None
             self.reset_result = 'reset timeout'
+            self.fault_codes.discard('RESET_ADMISSION_TIMEOUT')
             self.fault_codes.add('RESET_TIMEOUT')
+        elif not driver_started and elapsed >= int(self.reset_admission_timeout * 1e9):
+            self.reset_started_at = None
+            self.reset_result = 'timed out waiting for the driver to acknowledge B2'
+            self.fault_codes.discard('RESET_TIMEOUT')
+            self.fault_codes.add('RESET_ADMISSION_TIMEOUT')
         elif modules_ready and not errors and sustained and self._reset_external_gate(now)[0]:
             self.fault_codes.clear()
             self.reset_started_at = None
@@ -2054,7 +2066,7 @@ class MoboticSupervisor(Node):
             self.get_logger().info('Drive recovery complete: enabled feedback and sustained standstill verified; waiting for a fresh motion command.')
         elif not acknowledged:
             self.reset_result = ('zero-target initialization/enable; waiting for fresh fault-clearance acknowledgements'
-                                 if self._reset_started_by_driver(now) else
+                                 if driver_started else
                                  'clearing faults with motion blocked; waiting for driver transaction acceptance')
         elif not sustained or not modules_ready:
             self.reset_result = 'zero-target recovery; waiting for enabled feedback and sustained standstill'

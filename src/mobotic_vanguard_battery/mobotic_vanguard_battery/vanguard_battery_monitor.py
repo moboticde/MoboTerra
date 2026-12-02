@@ -278,14 +278,17 @@ class VanguardBatteryMonitor(Node):
                 and self._fresh(battery.soc_stamp, now)
                 and self._fresh(battery.electrical_stamp, now)
             )
+            valid_telemetry = fields_fresh and values_valid(
+                battery.percentage, battery.voltage, battery.current)
+            operational_ready = self._operational_ready(battery)
             if not fields_fresh:
                 stale_batteries.append(identifier)
-            else:
+            if valid_telemetry and operational_ready:
                 percentages.append(battery.percentage)
             if (
                 self._fresh(battery.status_stamp, now)
-                and (not self._operational_ready(battery) or self._charging_inhibited(battery, now) or
-                     (fields_fresh and not values_valid(battery.percentage, battery.voltage, battery.current)))
+                and (not operational_ready or self._charging_inhibited(battery, now)
+                     or (fields_fresh and not valid_telemetry))
             ):
                 faulted_batteries.append(identifier)
             all_high_voltage_connected = all_high_voltage_connected and (
@@ -304,8 +307,13 @@ class VanguardBatteryMonitor(Node):
             and system_state.high_voltage_connected
             and not faulted_batteries
         )
-        system_state.minimum_percentage = (
-            min(percentages) if not stale_batteries and not faulted_batteries and percentages else math.nan
+        # The charging interlock blocks drive readiness while valid SOC remains reportable.
+        minimum_percentage = (
+            min(percentages, default=math.nan) if len(percentages) == len(self.batteries) else math.nan
+        )
+        system_state.minimum_percentage = minimum_percentage
+        system_state.minimum_percent = (
+            math.floor(minimum_percentage * 100 + 0.5) if math.isfinite(minimum_percentage) else -1
         )
         system_state.stale_batteries = stale_batteries
         system_state.faulted_batteries = faulted_batteries

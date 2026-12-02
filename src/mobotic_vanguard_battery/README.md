@@ -49,8 +49,12 @@ Replaying unstamped old payloads cannot be distinguished from new acquisitions;
 use a bridge that preserves acquisition timestamps for delayed/replay detection.
 Output headers remain report times; readiness and NaN/stale fields reflect the
 underlying acquisition age, not just output publication time.
-`percentage` and `minimum_percentage` are fractions; the supervisor enables only
-when all required participants are fresh/ready with valid SOC. SOC below `0.2`
+`percentage` and `minimum_percentage` are fractions. The aggregate also reports
+`minimum_percent` as a whole percent, with `-1` for unavailable readings.
+The aggregate reports the lowest pack SOC during charging when every pack has
+fresh, valid telemetry.
+The supervisor enables only when all required participants are fresh and ready
+with valid SOC. SOC below `0.2`
 (20%) is advisory only and does not block startup, motion or B2 recovery.
 
 The supervisor does not subscribe to public `battery/state`; its gate uses the

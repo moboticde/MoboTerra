@@ -27,10 +27,10 @@ class MappingTest(unittest.TestCase):
         value['buttons']['mode']['signal'] = 'SP4'
         self.assertTrue(mapping.button('mode', {'SP1': False}))
 
-    def test_removed_hold_button_mapping_is_rejected(self):
+    def test_unknown_button_mapping_is_rejected(self):
         for value in (None, {'signal': 'SP4', 'active_high': True}):
             mapping = example_mapping()
-            mapping['buttons']['deadman'] = value
+            mapping['buttons']['unknown_button'] = value
             with self.subTest(value=value), self.assertRaises(ValueError):
                 RemdeviceMapping(mapping)
 

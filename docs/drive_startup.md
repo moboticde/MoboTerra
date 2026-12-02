@@ -29,7 +29,11 @@ and press it once. A rejected request explains the remaining blocker; a held B2
 does not retry. A successful request starts acknowledged fault clearing and
 zero-target initialization/enable. Motion stays blocked until fresh enabled-drive
 feedback and sustained measured standstill confirm recovery. Another fault or a
-recovery timeout returns to the B2 wait; no program restart is needed. Fresh
+recovery timeout returns to the B2 wait. If the driver does not report accepting
+the request within `reset_admission_timeout` (2 s by default), the supervisor ends
+that attempt and reports `RESET_ADMISSION_TIMEOUT`. After resolving the reported
+condition, a fresh B2 press starts a new attempt while the stack stays running.
+The overall recovery deadline is set by `reset_timeout` (20 s by default). Fresh
 input is required after successful recovery. The current PAIL provider sets
 `require_neutral_rearm: false`; neutral controls are still required to admit B2
 recovery. Subsequent motion follows that configured operator policy.

@@ -3,8 +3,8 @@
 The default provider is the CAN `remdevice_control` node, named `operator`, for
 PAIL/Ecobox node 10 on shared can0 at 500 kbit/s, with CAN master 11. The active
 source mapping is marked verified: A3 speed, A2 steering, A4 crab, U5 mode,
-SP3 boost, SP4 B2 enable and D5 safety selector. No hold-to-drive button
-is assigned. Physical acceptance remains machine-specific. Follow the [capture and commissioning guide](../../docs/remdevice_commissioning.md).
+SP3 boost, SP4 B2 enable and D5 safety selector. Physical acceptance remains
+machine-specific. Follow the [capture and commissioning guide](../../docs/remdevice_commissioning.md).
 Select `operator.source: usb` and `operator.usb_driver: joy_node` for the PAIL's
 USB joystick connection. Raw input remains available with
 `operator.usb_mapping_verified: false`; verify the USB indices/polarities before
@@ -12,8 +12,7 @@ enabling motion. Use `game_controller_node` for the Logitech profile described
 below. Launch starts exactly one provider. CAN and USB mappings are independent.
 
 Manual input uses fresh commands. The current PAIL profile disables the
-provider neutral-rearm policy; B2 admission still requires neutral controls. Hold-to-drive button support
-has been removed from both USB and CAN input.
+provider neutral-rearm policy. B2 admission still requires neutral controls.
 
 Converts `sensor_msgs/msg/Joy` into a supervised `operator/cmd_vel` command source for the vehicle
 supervisor. It also publishes `mobotic_interfaces/msg/OperatorState` on `operator/state`.
@@ -204,9 +203,7 @@ steering boost at 0.9 rad/s while held, returning to 0.45 rad/s on release.
 Configured steering angle limits apply during boost. Neutral homing uses a
 separate 1.2 rad/s profile.
 
-The supervisor requires fresh `connected` and `command_active` flags. The existing
-`OperatorState.deadman_pressed` and `deadman_state_known` fields remain false for
-message compatibility; they have no input mapping or permission logic.
+The supervisor requires fresh `connected` and `command_active` flags.
 
 Standardized indices are documented by the
 [ROS joystick driver](https://github.com/ros-drivers/joystick_drivers/blob/ros2/joy/README.md).

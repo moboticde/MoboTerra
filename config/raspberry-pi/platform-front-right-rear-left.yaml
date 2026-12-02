@@ -138,7 +138,6 @@ operator:
       reset:
         signal: SP4
         active_high: true
-      deadman: null
       # RP2: high = Safety Disabled (manual, scanner exception at 0.3 m/s).
       scanner_override:
         signal: D5
