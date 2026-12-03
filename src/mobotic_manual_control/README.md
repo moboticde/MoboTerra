@@ -3,8 +3,8 @@
 The default provider is the CAN `remdevice_control` node, named `operator`, for
 PAIL/Ecobox node 10 on shared can0 at 500 kbit/s, with CAN master 11. The active
 source mapping is marked verified: A3 speed, A2 steering, A4 crab, U5 mode,
-SP3 boost, SP4 B2 enable and D5 safety selector. No hold-to-drive button
-is assigned. Physical acceptance remains machine-specific. Follow the [capture and commissioning guide](../../docs/remdevice_commissioning.md).
+SP3 boost, SP4 B2 enable and D5 safety selector. Physical acceptance remains
+machine-specific. Follow the [capture and commissioning guide](../../docs/remdevice_commissioning.md).
 Select `operator.source: usb` and `operator.usb_driver: joy_node` for the PAIL's
 USB joystick connection. Raw input remains available with
 `operator.usb_mapping_verified: false`; verify the USB indices/polarities before
@@ -12,8 +12,7 @@ enabling motion. Use `game_controller_node` for the Logitech profile described
 below. Launch starts exactly one provider. CAN and USB mappings are independent.
 
 Manual input uses fresh commands. The current PAIL profile disables the
-provider neutral-rearm policy; B2 admission still requires neutral controls. Hold-to-drive button support
-has been removed from both USB and CAN input.
+provider neutral-rearm policy. B2 admission still requires neutral controls.
 
 Converts `sensor_msgs/msg/Joy` into a supervised `operator/cmd_vel` command source for the vehicle
 supervisor. It also publishes `mobotic_interfaces/msg/OperatorState` on `operator/state`.
@@ -167,16 +166,18 @@ and a fresh zero manual command authorize this return. First a zero batch stops
 traction and the previous steering move; a newer complete feedback sample must
 show every traction joint within 0.02 m/s before steering moves home. Nearest
 full-turn targets are frozen once per neutral period, with half-turn ties toward
-the original zero. Each steering profile stops within its encoder tolerance.
-Fresh stick input cancels the home targets and resumes the normal 0.3 rad/s policy.
+the original zero. At traction standstill, the wheel farthest from home gets
+the configured homing speed. Shorter moves use proportionally lower speeds to
+target the same arrival time. Each wheel stops within its encoder tolerance.
+Fresh stick input cancels the home targets and resumes the normal 0.45 rad/s policy.
 
 Both kinematics backends publish complete wheel-target batches as fresh velocity
 commands arrive, using the latest fresh, complete joint feedback. Publication is
 not throttled to the slower physical SDO feedback cycle: the driver retains its
 100 ms command watchdog. Source timestamps, command expiry and authority checks
 remain enforced.
-Every moving steering motor receives the same configured profile-speed limit,
-as in the example. Each motor's profile becomes zero when its target is reached
+For manual driving, every moving steering motor receives the same configured
+profile-speed limit. Each motor's profile becomes zero when its target is reached
 within one degree of the native reachable target, or a finer configured
 one-count tolerance. Drift or overshoot beyond this tolerance resumes correction
 toward the retained target, including at an envelope endpoint. Reaching a target
@@ -198,13 +199,11 @@ STOP/E-stop remain active.
 
 The supervisor still applies planar speed and safety limits. L1 or R1 boosts while
 held; pressing both does not stack the boost. B1 also selects the active profile's
-steering boost: 0.6 rad/s while held, returning to 0.3 rad/s on release.
+steering boost at 0.9 rad/s while held, returning to 0.45 rad/s on release.
 Configured steering angle limits apply during boost. Neutral homing uses a
 separate 1.2 rad/s profile.
 
-The supervisor requires fresh `connected` and `command_active` flags. The existing
-`OperatorState.deadman_pressed` and `deadman_state_known` fields remain false for
-message compatibility; they have no input mapping or permission logic.
+The supervisor requires fresh `connected` and `command_active` flags.
 
 Standardized indices are documented by the
 [ROS joystick driver](https://github.com/ros-drivers/joystick_drivers/blob/ros2/joy/README.md).

@@ -466,7 +466,7 @@ class ManualControlTest(unittest.TestCase):
             self.node._joy_callback(msg)
             self.assertEqual(self.node.command, [0.0] * 3)
 
-    def test_manual_motion_needs_no_shoulder_and_reports_no_hold_input(self):
+    def test_manual_motion_without_boost_reports_active_command(self):
         self.node._joy_callback(self.joy())
         self.now = Time(10.1)
         self.node._joy_callback(self.joy(moving=True))
@@ -475,7 +475,6 @@ class ManualControlTest(unittest.TestCase):
         state = self.node.state_publisher.messages[-1]
         self.assertTrue(state.connected)
         self.assertTrue(state.command_active)
-        self.assertFalse(state.deadman_pressed)
         self.assertFalse(state.turbo_active)
 
     def test_either_shoulder_boosts_and_both_do_not_stack(self):

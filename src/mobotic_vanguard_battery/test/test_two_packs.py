@@ -90,6 +90,7 @@ class TwoPackTest(unittest.TestCase):
         self.assertEqual((first.location, second.location), ('battery1', 'battery2'))
         self.assertAlmostEqual(first.percentage, 0.800256)
         self.assertAlmostEqual(second.percentage, 0.25008)
+        self.assertEqual((first.percent, second.percent, state.minimum_percent), (80, 25, 25))
         self.assertEqual((first.voltage, second.voltage), (50.0, 49.0))
         self.assertEqual((first.current, second.current), (-1.0, -2.0))
         self.assertEqual(state.minimum_percentage, second.percentage)
@@ -145,6 +146,7 @@ class TwoPackTest(unittest.TestCase):
                     message = self.node.messages[f'battery/{identifier}/state'][-1]
                     if missing == 'soc':
                         self.assertTrue(math.isnan(message.percentage))
+                        self.assertEqual(message.percent, -1)
                     elif missing == 'voltage':
                         self.assertTrue(math.isnan(message.voltage))
                     else:
@@ -165,6 +167,8 @@ class TwoPackTest(unittest.TestCase):
                         self.assertFalse(state.high_voltage_connected)
                     else:
                         self.assertEqual(state.faulted_batteries, [identifier])
+                    if values == {'soc': 65535}:
+                        self.assertEqual(self.node.messages[f'battery/{identifier}/state'][-1].percent, -1)
 
     def test_lowest_soc_is_exposed_for_supervisor_warning(self):
         for identifier in ('battery1', 'battery2'):
@@ -176,7 +180,7 @@ class TwoPackTest(unittest.TestCase):
                 self.send(identifier, soc=6400)
                 self.assertAlmostEqual(self.system().minimum_percentage, 0.100032)
 
-    def test_full_charge_readings_allow_readiness_after_unplugging(self):
+    def test_charging_reports_valid_soc_and_inhibits_readiness_until_unplugging(self):
         self.parameters['require_operational_status'] = False
         self.parameters['require_not_charging'] = True
         self.node = self.construct()
@@ -190,16 +194,29 @@ class TwoPackTest(unittest.TestCase):
             ))
 
         self.send('battery1', soc=0xFC40)
-        self.send('battery2', soc=0xFC40)
+        self.send('battery2', soc=47424)
         send_charger_status(mains=1)
-        self.assertFalse(self.system().system_ready)
+        state = self.system()
+        self.assertFalse(state.system_ready)
+        self.assertAlmostEqual(state.minimum_percentage, 0.74123712)
+        self.assertEqual(state.minimum_percent, 74)
+        self.assertIn('charging', state.status_message)
 
         self.now = harness.Time(10.01)
+        self.send('battery2', soc=0xFFFF)
+        state = self.system()
+        self.assertFalse(state.system_ready)
+        self.assertTrue(math.isnan(state.minimum_percentage))
+        self.assertEqual(state.minimum_percent, -1)
+
+        self.now = harness.Time(10.02)
+        self.send('battery2', soc=0xFC40)
         send_charger_status(mains=0)
         state = self.system()
         self.assertTrue(state.system_ready)
         self.assertEqual(state.faulted_batteries, [])
         self.assertEqual(state.minimum_percentage, 1.0)
+        self.assertEqual(state.minimum_percent, 100)
 
     def test_fresh_recovery_requires_the_missing_packs_telemetry(self):
         self.send('battery1')

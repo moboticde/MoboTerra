@@ -31,6 +31,7 @@ class InterfaceUpdateTest(unittest.TestCase):
         self.node.requested_mode = self.node.selected_mode
         self.node._source_gate = lambda now, **kwargs: (True, 'ready')
         self.node.reset_timeout = 5.0
+        self.node.reset_admission_timeout = 2.0
 
     def publish_state(self, permitted=True):
         with patch.dict(harness.namespace, VehicleModeState=State):
@@ -251,7 +252,7 @@ class InterfaceUpdateTest(unittest.TestCase):
         homing = self.neutral_candidate()
         self.assertEqual(homing.purpose, harness.WheelModuleCommandArray.MOTION)
         self.assertEqual([m.steering_position for m in homing.modules], [0., 0.])
-        self.assertEqual([m.steering_profile_velocity for m in homing.modules], [1.2, 1.2])
+        self.assertEqual([m.steering_profile_velocity for m in homing.modules], [1.2, .6])
         self.assertEqual([m.traction_velocity for m in homing.modules], [0., 0.])
 
     def test_neutral_never_homes_for_inhibited_stale_or_non_neutral_sources(self):

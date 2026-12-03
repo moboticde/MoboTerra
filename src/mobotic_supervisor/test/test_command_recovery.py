@@ -20,7 +20,7 @@ class CommandRecoveryTest(unittest.TestCase):
         self.node.max_direct_traction_current = 4.0
         self.node.manual_state = SimpleNamespace(
             header=SimpleNamespace(stamp=self.platform.now.to_msg()),
-            connected=True, deadman_pressed=True, command_active=True,
+            connected=True, command_active=True,
             status_message='manual active',
         )
         self.node.manual_state_received = self.platform.now
@@ -41,9 +41,8 @@ class CommandRecoveryTest(unittest.TestCase):
         command.twist.linear.x = 0.5
         return command
 
-    def test_manual_motion_without_physical_deadman_still_requires_active_connected_source(self):
+    def test_manual_motion_requires_active_connected_source(self):
         self.node.selected_mode = harness.MODES.MANUAL
-        self.node.manual_state.deadman_pressed = False
         self.node._manual_command_callback(self.velocity())
         self.assertTrue(self.node._source_gate(self.platform.now)[0])
         self.advance(0.02)

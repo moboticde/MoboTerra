@@ -415,11 +415,9 @@ class ManualControl(Node):
         state.header = twist.header
         state.connected = connected
         state.source_id = 'usb_joystick'
-        state.deadman_state_known = False
         state.estop_pressed = False
         state.estop_state_known = False
         state.controls_neutral = connected and getattr(self, 'controls_neutral', False)
-        state.deadman_pressed = False
         state.command_active = active
         state.turbo_active = self.turbo_active if connected else False
         if not connected:

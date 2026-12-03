@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Customer controls for the complete current MoboTerra Docker stack."""
 import argparse
+import json
+import math
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import textwrap
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import current_stack as deployment
@@ -33,8 +36,7 @@ def environment():
     return values
 
 
-def show_status(_args):
-    values = environment()
+def show_full_status(values):
     print('Image: ' + values['MOBOTERRA_CURRENT_IMAGE'], flush=True)
     result = run(['systemctl', '--no-pager', '--full', 'status', SERVICE])
     run(['docker', 'inspect', '--format',
@@ -42,6 +44,129 @@ def show_status(_args):
          CONTAINER])
     print('Service/container status does not establish drive readiness; inspect vehicle/mode.', flush=True)
     return result.returncode
+
+
+def capture_status(command, *, timeout=4, input_text=None):
+    try:
+        return subprocess.run(command, input=input_text, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def read_telemetry(namespace):
+    probe = Path(__file__).resolve().with_name('status_telemetry.py').read_text(encoding='utf-8')
+    result = capture_status(['docker', 'exec', '-i', CONTAINER, 'bash', '-c',
+                             'source scripts/setup_ros.bash && exec python3 - "$@"', '--', namespace],
+                            timeout=7, input_text=probe)
+    if result is None or result.returncode:
+        return {}
+    try:
+        return json.loads(result.stdout)
+    except ValueError:
+        return {}
+
+
+def status_line(label, value):
+    prefix = f'{label:<12} '
+    print(textwrap.fill(value, width=100, initial_indent=prefix, subsequent_indent=' ' * len(prefix),
+                        break_long_words=False, break_on_hyphens=False))
+
+
+def format_soc(fraction):
+    return f'{fraction:.0%}' if fraction is not None and math.isfinite(fraction) else 'charge unavailable'
+
+
+def format_alerts(reasons):
+    labels = {'B2_ENABLE_REQUIRED': 'B2 enable required', 'BMS_FAULT': 'BMS fault',
+              'BMS_MONITOR_LOST': 'BMS monitor lost', 'SAFETY_DISABLED_RP2': 'RP2 safety disabled',
+              'LOW_BATTERY_SOC': 'low battery charge'}
+    groups = {}
+    for reason in reasons:
+        code, _, source = reason.partition(':')
+        label = labels.get(code, code.lower().replace('_', ' '))
+        sources = groups.setdefault(label, [])
+        if source:
+            sources.append(source.replace('_', ' '))
+    return ' | '.join(f'{label} ({", ".join(sources)})' if sources else label
+                      for label, sources in groups.items()) or 'none reported'
+
+
+def show_telemetry(telemetry):
+    vehicle = telemetry.get('vehicle')
+    if vehicle:
+        enabled = vehicle['drives_enabled']
+        drives = 'unknown' if enabled is None else 'enabled' if enabled else 'disabled'
+        motion = 'permitted' if vehicle['motion_permitted'] else 'blocked'
+        summary = f'{vehicle["mode"]} | drives {drives} | motion {motion}'
+        if vehicle['safety_stop_active'] and vehicle['mode'] != 'SAFETY':
+            summary += ' | safety stop active'
+        status_line('Vehicle', summary)
+        if not vehicle['motion_permitted'] and vehicle['detail']:
+            status_line('Reason', vehicle['detail'])
+        status_line('Alerts', format_alerts(vehicle['reasons']))
+    else:
+        status_line('Vehicle', 'supervisor status unavailable')
+
+    for identifier, pack in telemetry.get('packs', {}).items():
+        if pack is None:
+            status_line('Battery', f'{identifier}: no telemetry')
+            continue
+        fields = [format_soc(pack['soc'])]
+        if pack['voltage'] is not None:
+            fields.append(f'{pack["voltage"]:.1f} V')
+        fields.append(pack['supply'] if pack['present'] else 'HV disconnected or status unavailable')
+        if pack['health']:
+            fields.append(pack['health'])
+        status_line('Battery', f'{identifier}: ' + ' | '.join(fields))
+
+    system = telemetry.get('battery_system')
+    if system:
+        details = ['ready' if system['ready'] else system['detail'] or 'not ready']
+        if system['stale']:
+            details.append('stale: ' + ', '.join(system['stale']))
+        if system['faulted']:
+            details.append('faulted: ' + ', '.join(system['faulted']))
+        status_line('Pack system', ' | '.join(details))
+    else:
+        status_line('Pack system', 'battery readiness unavailable')
+
+
+def show_status(args):
+    values = environment()
+    if args.verbose:
+        return show_full_status(values)
+
+    service = capture_status(['systemctl', 'show', '--no-pager',
+                              '-p', 'LoadState,UnitFileState,ActiveState,SubState,Result', SERVICE])
+    properties = dict(line.split('=', 1) for line in service.stdout.splitlines() if '=' in line) if service else {}
+    state = properties.get('ActiveState', 'unknown')
+    substate = properties.get('SubState', '')
+    service_text = f'{state} ({substate})' if substate and substate != state else state
+    result = properties.get('Result')
+    if result and result != 'success':
+        service_text += f' | {result}'
+    boot = properties.get('UnitFileState') or 'unknown'
+
+    docker = capture_status(['docker', 'inspect', '--type', 'container', '--format',
+                             '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.Image}}',
+                             CONTAINER])
+    container_fields = docker.stdout.split() if docker and docker.returncode == 0 else []
+    container, health, image = (container_fields if len(container_fields) == 3
+                                else ('unavailable', 'none', values['MOBOTERRA_CURRENT_IMAGE']))
+    docker_status = f'{container}, {health}' if health != 'none' else container
+    if docker and 'permission denied' in docker.stderr.lower():
+        docker_status = 'run with sudo'
+
+    print(f'MoboTerra status ({values["MOBOTERRA_ROBOT_NAME"]})')
+    status_line('Stack', f'{service_text} | autostart {boot} | container {docker_status}')
+    status_line('Image', image[:19] if image.startswith('sha256:') else image)
+    if container == 'running':
+        show_telemetry(read_telemetry(values['MOBOTERRA_ROBOT_NAME']))
+    else:
+        status_line('Telemetry', 'unavailable')
+    if properties.get('LoadState') == 'not-found':
+        return 4
+    return 0 if state == 'active' else 3
 
 
 def show_can(_args):
@@ -178,7 +303,10 @@ def positive(value):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='moboterra-ctl', description=__doc__)
     commands = parser.add_subparsers(dest='command')
-    for name, function in [('status', show_status), ('can', show_can), ('check', check),
+    status = commands.add_parser('status', help='Show stack, vehicle, and battery health')
+    status.add_argument('--verbose', action='store_true', help='Show full systemd and Docker status')
+    status.set_defaults(func=show_status)
+    for name, function in [('can', show_can), ('check', check),
                            ('shell', shell), ('rviz', rviz)]:
         commands.add_parser(name).set_defaults(func=function)
     for action in ('start', 'stop', 'restart', 'enable', 'disable'):

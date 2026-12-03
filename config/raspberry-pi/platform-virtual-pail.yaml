@@ -156,7 +156,6 @@ operator:
       reset:
         signal: SP4
         active_high: true
-      deadman: null
 scanners:
   host_ip: 10.60.20.250
   units:

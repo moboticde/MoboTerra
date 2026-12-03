@@ -46,7 +46,8 @@ bash ./install.sh
 | `sudo moboterra-ctl start` | Start ROS; wait for normal B2 and readiness conditions |
 | `sudo moboterra-ctl stop` | Request orderly shutdown and drive-disable verification |
 | `sudo moboterra-ctl restart` | Stop and start the stack deliberately |
-| `sudo moboterra-ctl status` | Show service, container health and image identity |
+| `sudo moboterra-ctl status` | Summarize autostart, container, vehicle mode, alerts and battery packs |
+| `sudo moboterra-ctl status --verbose` | Show full systemd status, recent service logs and Docker image identity |
 | `sudo moboterra-ctl enable` | Enable boot startup without starting now |
 | `sudo moboterra-ctl enable --now` | Enable boot startup and start now |
 | `sudo moboterra-ctl disable --now` | Stop now and disable future boot startup |

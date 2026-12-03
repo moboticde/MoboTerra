@@ -30,13 +30,14 @@ drive SYNC. All eight drives are required for complete feedback.
 
 Drive enable waits for a new B2 request after startup or a blocking readiness
 loss. B2 enables at the measured steering angles with zero traction during
-recovery. Normal manual steering is 0.3 rad/s and B1 steering boost is 0.6 rad/s.
-Returning controls to neutral can command steering home at 1.2 rad/s after
+recovery. In both RP2 safety positions, normal manual steering is 0.45 rad/s
+and B1 steering boost is 0.9 rad/s.
+Returning controls to neutral can command steering home at up to 1.2 rad/s after
 traction standstill. These are configured software values,
 not measured accuracy or physical stopping-time guarantees.
 
-The PAIL mapping is marked verified in source. No held deadman is configured;
-the source has `require_enable_interlock: false` and `require_neutral_rearm: false`.
+The PAIL mapping is marked verified in source. The source has
+`require_enable_interlock: false` and `require_neutral_rearm: false`.
 B2 admission still requires neutral controls. Confirm installed controls and
 radio-loss behavior during commissioning.
 

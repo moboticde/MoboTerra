@@ -179,11 +179,11 @@ The supervisor continuously requests enable when safety and aggregate battery
 state are fresh and ready with valid SOC. SOC below 20% is a warning only and
 does not block startup, motion or B2 recovery. Missing/invalid telemetry, HV loss
 and battery faults still request stop + disable. Enable releases hardware brakes according to the machine wiring;
-independent brake feedback is unknown. Enable does not require a joystick deadman.
+independent brake feedback is unknown.
 
 Motion additionally requires enabled, fresh, fault-free wheel feedback and a
 valid selected command source. Manual motion requires a fresh connected/active
-joystick source, but no held button in the default USB profile. Ackermann uses left steering plus right forward/reverse; crab uses only the right
+joystick source. Ackermann uses left steering plus right forward/reverse; crab uses only the right
 stick. The first steering input owns the family until neutral and measured stop;
 crab wins simultaneous input. Limits are +/-45 degrees in Ackermann and +/-90
 degrees in crab. Steering profiles track individual targets while manual traction
@@ -262,7 +262,7 @@ from the active 500-kbit/s physical platform.
 When both hardware driver PDO flags are false, bringup selects
 `sdo_socket_can_bridge.launch.py`: the existing SocketCAN receiver plus one
 `mobotic_driver/paced_socket_can_sender`. Shared-bus PAIL traffic uses that same
-sender. Every producer shares the 2 ms minimum software send gap defined once
+sender. Every producer shares the 1 ms minimum software send gap defined once
 in `mobotic_driver/can_scheduling.hpp`; PEAK adapters use the same SocketCAN path.
 Its write queue age is bounded by 50 ms or half the configured command
 watchdog, whichever is tighter. Passive reads use the same 100 ms window as

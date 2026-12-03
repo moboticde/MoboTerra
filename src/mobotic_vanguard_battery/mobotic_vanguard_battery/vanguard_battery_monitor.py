@@ -9,7 +9,7 @@ from mobotic_interfaces.msg import BatteryPackState, BatterySystemState
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.time import Time
-from .telemetry import decode_soc, decode_electrical, values_valid
+from .telemetry import decode_soc, decode_electrical, soc_percent, values_valid
 
 
 HIGH_VOLTAGE_CONNECTED = 1
@@ -239,6 +239,7 @@ class VanguardBatteryMonitor(Node):
         msg.voltage = battery.voltage if electrical_fresh else math.nan
         msg.current = battery.current if electrical_fresh else math.nan
         msg.percentage = battery.percentage if soc_fresh else math.nan
+        msg.percent = soc_percent(msg.percentage)
         msg.power_supply_technology = BatteryPackState.POWER_SUPPLY_TECHNOLOGY_UNKNOWN
         msg.present = status_fresh and battery.high_voltage_status == HIGH_VOLTAGE_CONNECTED
 
@@ -278,14 +279,17 @@ class VanguardBatteryMonitor(Node):
                 and self._fresh(battery.soc_stamp, now)
                 and self._fresh(battery.electrical_stamp, now)
             )
+            valid_telemetry = fields_fresh and values_valid(
+                battery.percentage, battery.voltage, battery.current)
+            operational_ready = self._operational_ready(battery)
             if not fields_fresh:
                 stale_batteries.append(identifier)
-            else:
+            if valid_telemetry and operational_ready:
                 percentages.append(battery.percentage)
             if (
                 self._fresh(battery.status_stamp, now)
-                and (not self._operational_ready(battery) or self._charging_inhibited(battery, now) or
-                     (fields_fresh and not values_valid(battery.percentage, battery.voltage, battery.current)))
+                and (not operational_ready or self._charging_inhibited(battery, now)
+                     or (fields_fresh and not valid_telemetry))
             ):
                 faulted_batteries.append(identifier)
             all_high_voltage_connected = all_high_voltage_connected and (
@@ -304,9 +308,12 @@ class VanguardBatteryMonitor(Node):
             and system_state.high_voltage_connected
             and not faulted_batteries
         )
-        system_state.minimum_percentage = (
-            min(percentages) if not stale_batteries and not faulted_batteries and percentages else math.nan
+        # The charging interlock blocks drive readiness while valid SOC remains reportable.
+        minimum_percentage = (
+            min(percentages, default=math.nan) if len(percentages) == len(self.batteries) else math.nan
         )
+        system_state.minimum_percentage = minimum_percentage
+        system_state.minimum_percent = soc_percent(minimum_percentage)
         system_state.stale_batteries = stale_batteries
         system_state.faulted_batteries = faulted_batteries
         if stale_batteries:

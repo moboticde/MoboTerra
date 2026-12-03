@@ -27,10 +27,10 @@ class ConfigurationTest(unittest.TestCase):
         self.verified_path = Path(self.fixture_directory.name) / 'four-modules.yaml'
         self.verified_path.write_text(yaml.safe_dump(four_module_platform()))
 
-    def test_removed_hold_button_policy_is_rejected(self):
+    def test_unknown_manual_policy_is_rejected(self):
         for index in (-1, 8):
             with self.subTest(index=index), self.assertRaisesRegex(ConfigurationError, 'unknown override'):
-                self.cfg.apply_overrides('manual', {'button_deadman': index})
+                self.cfg.apply_overrides('manual', {'unknown_button': index})
 
     def test_controller_selection_defaults_overrides_and_virtual_nodes(self):
         platform = copy.deepcopy(self.cfg.platform)

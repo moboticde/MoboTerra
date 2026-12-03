@@ -93,7 +93,6 @@ operator:
       mode: {signal: U5, active_high: false}
       boost: {signal: SP3, active_high: true}  # B1
       reset: {signal: SP4, active_high: true}  # B2
-      deadman: null  # No physical hold-to-drive button on this PAIL; neutral rearm only.
       # RP2: high = Safety Disabled (manual, scanner exception at 0.3 m/s).
       scanner_override: {signal: D5, active_high: true}
 scanners:

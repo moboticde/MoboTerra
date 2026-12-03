@@ -135,7 +135,6 @@ operator:
       reset:
         signal: SP4
         active_high: true
-      deadman: null
       scanner_override:
         signal: D5
         active_high: true

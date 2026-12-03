@@ -4,7 +4,7 @@ Shared ROS 2 messages and services for the MoboTerra operator, vehicle superviso
 
 ## Interface rules
 
-- `OperatorState` describes physical inputs, connection, source identity and neutral/rearm state. E-stop and deadman have explicit known flags.
+- `OperatorState` describes physical inputs, connection, source identity and neutral/rearm state. E-stop has an explicit known flag.
 - `VehicleModeState` describes effective and selected modes, error/safety overlap, readiness, reset progress and supervisor authority.
 - `WheelModuleCommandArray` is final motion: one named record per configured module (four modules, eight actuator joints), steering position/profile speed, traction velocity and provenance. No current command is exposed. See the [field reference](../../docs/control_path_and_latency.md#final-wheel-command-message).
 - `WheelModuleOperationCommand` is internal management: enable and one idempotent reset ID, bound to supervisor instance/generation. It has no motion targets or clear-errors boolean.

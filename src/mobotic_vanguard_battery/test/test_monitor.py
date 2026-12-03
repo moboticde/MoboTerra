@@ -40,6 +40,7 @@ cls.body = [node for node in cls.body if isinstance(node, ast.FunctionDef) and n
 namespace = dict(math=math, re=re, Time=Time, BatteryPackState=Message, BatterySystemState=Message,
                  HIGH_VOLTAGE_CONNECTED=1, OPERATIONAL=2,
                  decode_soc=telemetry.decode_soc, decode_electrical=telemetry.decode_electrical,
+                 soc_percent=telemetry.soc_percent,
                  values_valid=telemetry.values_valid)
 exec(compile(ast.Module(body=[cls], type_ignores=[]), str(source), 'exec'), namespace)
 
