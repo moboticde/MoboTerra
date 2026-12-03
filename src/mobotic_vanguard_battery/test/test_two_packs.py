@@ -90,6 +90,7 @@ class TwoPackTest(unittest.TestCase):
         self.assertEqual((first.location, second.location), ('battery1', 'battery2'))
         self.assertAlmostEqual(first.percentage, 0.800256)
         self.assertAlmostEqual(second.percentage, 0.25008)
+        self.assertEqual((first.percent, second.percent, state.minimum_percent), (80, 25, 25))
         self.assertEqual((first.voltage, second.voltage), (50.0, 49.0))
         self.assertEqual((first.current, second.current), (-1.0, -2.0))
         self.assertEqual(state.minimum_percentage, second.percentage)
@@ -145,6 +146,7 @@ class TwoPackTest(unittest.TestCase):
                     message = self.node.messages[f'battery/{identifier}/state'][-1]
                     if missing == 'soc':
                         self.assertTrue(math.isnan(message.percentage))
+                        self.assertEqual(message.percent, -1)
                     elif missing == 'voltage':
                         self.assertTrue(math.isnan(message.voltage))
                     else:
@@ -165,6 +167,8 @@ class TwoPackTest(unittest.TestCase):
                         self.assertFalse(state.high_voltage_connected)
                     else:
                         self.assertEqual(state.faulted_batteries, [identifier])
+                    if values == {'soc': 65535}:
+                        self.assertEqual(self.node.messages[f'battery/{identifier}/state'][-1].percent, -1)
 
     def test_lowest_soc_is_exposed_for_supervisor_warning(self):
         for identifier in ('battery1', 'battery2'):

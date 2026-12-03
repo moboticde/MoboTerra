@@ -1,6 +1,8 @@
 """Customer CLI routing, offline checks, GUI isolation and stopped rollback."""
 import argparse
+from contextlib import redirect_stdout
 import importlib.util
+import io
 import os
 import shutil
 from pathlib import Path
@@ -42,6 +44,51 @@ class ControlTest(unittest.TestCase):
         with patch.object(ctl, 'require_root'), patch.object(ctl, 'run') as execute:
             self.assertEqual(ctl.main(['restart', '--if-running']), 0)
             execute.assert_called_once_with(['systemctl', 'try-restart', ctl.SERVICE], check=True)
+
+    def test_status_summarizes_safety_alerts_and_individual_packs(self):
+        snapshot = {
+            'vehicle': {'mode': 'ERROR', 'drives_enabled': False, 'motion_permitted': False,
+                        'safety_stop_active': True, 'detail': 'scanner protective field active',
+                        'reasons': ['BMS_FAULT', 'DRIVE_FEEDBACK_LOST:front_left',
+                                    'DRIVE_FEEDBACK_LOST:rear_right']},
+            'packs': {'battery1': {'soc': 1.0, 'voltage': 57.7, 'present': True,
+                                   'supply': 'discharging', 'health': ''}, 'battery2': None},
+            'battery_system': {'ready': False, 'detail': 'stale battery telemetry',
+                               'stale': ['battery2'], 'faulted': []},
+        }
+        service = subprocess.CompletedProcess([], 0,
+            'LoadState=loaded\nUnitFileState=enabled\nActiveState=active\nSubState=running\nResult=success\n', '')
+        docker = subprocess.CompletedProcess([], 0, 'running healthy sha256:current\n', '')
+        output = io.StringIO()
+        with patch.object(ctl, 'capture_status', side_effect=[service, docker]), \
+                patch.object(ctl, 'read_telemetry', return_value=snapshot) as read, redirect_stdout(output):
+            self.assertEqual(ctl.main([]), 0)
+        read.assert_called_once_with('moboterra')
+        summary = output.getvalue()
+        self.assertIn('active (running) | autostart enabled | container running, healthy', summary)
+        self.assertIn('ERROR | drives disabled | motion blocked | safety stop active', summary)
+        self.assertIn('BMS fault | drive feedback lost (front left, rear right)', summary)
+        self.assertIn('battery1: 100% | 57.7 V | discharging', summary)
+        self.assertIn('battery2: no telemetry', summary)
+        self.assertIn('stale battery telemetry | stale: battery2', summary)
+
+    def test_status_of_failed_service_preserves_exit_code_and_skips_ros(self):
+        service = subprocess.CompletedProcess([], 0,
+            'LoadState=loaded\nUnitFileState=enabled\nActiveState=failed\nSubState=failed\nResult=exit-code\n', '')
+        docker = subprocess.CompletedProcess([], 1, '', 'No such container')
+        output = io.StringIO()
+        with patch.object(ctl, 'capture_status', side_effect=[service, docker]), \
+                patch.object(ctl, 'read_telemetry') as read, redirect_stdout(output):
+            self.assertEqual(ctl.main(['status']), 3)
+        read.assert_not_called()
+        self.assertIn('failed | exit-code | autostart enabled | container unavailable', output.getvalue())
+
+    def test_verbose_status_retains_full_host_output_without_ros(self):
+        with patch.object(ctl, 'run', return_value=subprocess.CompletedProcess([], 0)) as run, \
+                patch.object(ctl, 'read_telemetry') as read, redirect_stdout(io.StringIO()):
+            self.assertEqual(ctl.main(['status', '--verbose']), 0)
+        read.assert_not_called()
+        self.assertEqual(run.call_args_list[0].args[0], ['systemctl', '--no-pager', '--full', 'status', ctl.SERVICE])
 
     def test_logs_distinguish_ros_and_host_journal(self):
         with patch.object(ctl,'run',return_value=subprocess.CompletedProcess([],0)) as execute:

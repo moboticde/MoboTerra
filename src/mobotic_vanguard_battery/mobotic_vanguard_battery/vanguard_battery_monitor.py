@@ -9,7 +9,7 @@ from mobotic_interfaces.msg import BatteryPackState, BatterySystemState
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.time import Time
-from .telemetry import decode_soc, decode_electrical, values_valid
+from .telemetry import decode_soc, decode_electrical, soc_percent, values_valid
 
 
 HIGH_VOLTAGE_CONNECTED = 1
@@ -239,6 +239,7 @@ class VanguardBatteryMonitor(Node):
         msg.voltage = battery.voltage if electrical_fresh else math.nan
         msg.current = battery.current if electrical_fresh else math.nan
         msg.percentage = battery.percentage if soc_fresh else math.nan
+        msg.percent = soc_percent(msg.percentage)
         msg.power_supply_technology = BatteryPackState.POWER_SUPPLY_TECHNOLOGY_UNKNOWN
         msg.present = status_fresh and battery.high_voltage_status == HIGH_VOLTAGE_CONNECTED
 
@@ -312,9 +313,7 @@ class VanguardBatteryMonitor(Node):
             min(percentages, default=math.nan) if len(percentages) == len(self.batteries) else math.nan
         )
         system_state.minimum_percentage = minimum_percentage
-        system_state.minimum_percent = (
-            math.floor(minimum_percentage * 100 + 0.5) if math.isfinite(minimum_percentage) else -1
-        )
+        system_state.minimum_percent = soc_percent(minimum_percentage)
         system_state.stale_batteries = stale_batteries
         system_state.faulted_batteries = faulted_batteries
         if stale_batteries:

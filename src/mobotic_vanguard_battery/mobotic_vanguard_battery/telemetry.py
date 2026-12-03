@@ -10,6 +10,10 @@ def decode_soc(raw):
     return min(raw * 0.001563 / 100.0, 1.0)
 
 
+def soc_percent(fraction):
+    return math.floor(fraction * 100 + 0.5) if 0.0 <= fraction <= 1.0 else -1
+
+
 def decode_electrical(raw_voltage, raw_current):
     # J1939 16-bit error/not-available ranges are above 0xFAFF.
     voltage = raw_voltage * 0.05 if 0 <= raw_voltage <= 0xFAFF else math.nan
