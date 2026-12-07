@@ -24,7 +24,6 @@ MoboTerra runs ROS 2 Jazzy inside Docker on Ubuntu 24.04. It supports radio cont
 | --- | --- |
 | [Controller object mapping](controller_object_mapping.md) | miControl communication and units |
 | [Control path and latency](control_path_and_latency.md) | Command and feedback timing |
-| [ROS graph](moboterra_rqt_graph.md) | Source-level control connections |
 | [Supervisor interfaces](supervisor_interfaces.md) | Control ownership and mode behavior |
 | [Native environment](pi-settings.md) | Optional native engineering tools |
 | [Fleet updates](fleet-docker-updates.md) | Managed release distribution |
@@ -32,8 +31,6 @@ MoboTerra runs ROS 2 Jazzy inside Docker on Ubuntu 24.04. It supports radio cont
 | [Hardware monitoring](hardware_monitoring.md) | Engineering commissioning and diagnostics |
 | [PAIL commissioning](remdevice_commissioning.md) | Receiver setup and retained historical records |
 | [Historical image snapshot](../MOBOTERRA_2_SNAPSHOT.md) | 2 December image and archive record, not the later stable image |
-| [Historical interface audit](interface_source_audit.md) | Earlier implementation record |
-| [Implementation plan](implementation_plan.md) | Development history; not a customer procedure |
 
 Use the current customer and configuration guides for normal operation. Historical examples may describe different hardware, CAN settings or deployment procedures.
 
