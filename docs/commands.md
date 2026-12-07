@@ -19,7 +19,7 @@ Run these commands in a terminal on the Ubuntu robot PC. Installation commands r
 | List ROS nodes | `sudo moboterra-ctl ros node list` |
 | Open RViz from desktop | `moboterra-ctl rviz` |
 
-Starting the software does not enable the drives. B2 requests drive initialization and enable; it is not a stop button. Steering can move during alignment even with zero traction. Use the independent hardware STOP for an immediate stop.
+Starting the software does not enable the drives. B2 requests drive initialization and enable; it is not a stop button. The supplied profile enables at measured steering angles with zero traction; subsequent neutral-return steering can move even while traction is zero. Use the independent hardware STOP for an immediate stop.
 
 ## Installation and updates
 
