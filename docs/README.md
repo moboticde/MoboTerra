@@ -15,7 +15,6 @@ MoboTerra runs ROS 2 Jazzy inside Docker on Ubuntu 24.04. It supports radio cont
 | Find robot hardware and motion settings | [Four-module configuration](four_module_setup.md) |
 | Connect an external ROS application | [ROS interface reference](ros_interface_manual.md) |
 | Recover from a drive fault | [Drive startup and B2 recovery](drive_startup.md) |
-| Verify the robot before handover | [Validation and handover](software_readiness.md) |
 
 ## Engineering references
 
@@ -27,6 +26,7 @@ MoboTerra runs ROS 2 Jazzy inside Docker on Ubuntu 24.04. It supports radio cont
 | [Supervisor interfaces](supervisor_interfaces.md) | Control ownership and mode behavior |
 | [Native environment](pi-settings.md) | Optional native engineering tools |
 | [Fleet updates](fleet-docker-updates.md) | Managed release distribution |
+| [Software readiness](software_readiness.md) | Machine-specific engineering acceptance |
 | [Hardware monitoring](hardware_monitoring.md) | Engineering commissioning and diagnostics |
 | [PAIL commissioning](remdevice_commissioning.md) | Receiver setup and retained historical records |
 | [Historical interface audit](interface_source_audit.md) | Earlier implementation record |
