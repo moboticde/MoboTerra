@@ -224,6 +224,7 @@ For message formats, service calls, timestamps, coordinate frames, command timeo
 
 ## Further information
 
+- [Software architecture](software_architecture.md)
 - [Installation guide](docker-autostart.md)
 - [Command reference](commands.md)
 - [Four-module hardware configuration](four_module_setup.md)
