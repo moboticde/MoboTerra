@@ -32,8 +32,8 @@ MANUAL scanner bypass. Review these settings against actual vehicle behavior.
 
 ## Target acceptance
 
-Use [customer manual section 9](customer_manual.md#9-validation-and-customer-handover)
-as the handover procedure. Record machine identity, Git commit, image tag,
+Keep the machine-specific engineering acceptance record separate from the
+[customer operating manual](customer_manual.md). Record machine identity, Git commit, image tag,
 configuration revision, test date and responsible personnel. Include drive
 IDs/signs/units, steering alignment, CAN naming, both batteries, both scanners,
 radio controls, STOP/radio loss, startup without CAN, explicit B2 recovery,

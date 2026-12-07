@@ -17,7 +17,7 @@ Shared ROS 2 messages and services for the MoboTerra operator, vehicle superviso
 
 Legacy mode aliases and ManualControlState remain generated for source compatibility only; there is no legacy runtime topic bridge. Brake/STO unknown flags are not permission to invent physical state.
 
-See the [supervisor contract](../../docs/supervisor_interfaces.md) and [implementation plan](../../docs/implementation_plan.md). Hardware safety remains independent.
+See the [supervisor contract](../../docs/supervisor_interfaces.md) and [ROS interface reference](../../docs/ros_interface_manual.md). Hardware safety remains independent.
 
 This package declares Apache-2.0. Retain package license/copyright notices and replace the placeholder maintainer address before release.
 

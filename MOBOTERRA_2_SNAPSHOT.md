@@ -1,4 +1,6 @@
-# MoboTerra2 updatex snapshot
+# MoboTerra2 updatex snapshot (historical)
+
+This is the retained 2 December 2026 image/archive record, not the 3 December stable software baseline described in the [customer documentation](docs/README.md). Do not use the older archive identity or test results as evidence for the later image. Obtain the approved matching image, tag and checksum for the intended release before installation.
 
 Captured from the running `moboterra-current-stack` deployment on December 2, 2026.
 

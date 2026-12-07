@@ -5,8 +5,7 @@ modules. Each module has one miControl steering drive and one miControl traction
 drive. The stack supports manual operation and supervised command inputs from an
 external autonomy system. It does not include autonomous navigation or planning.
 
-Start with the [customer operating manual](docs/customer_manual.md). The Word
-edition is [MoboTerra_user_manual.docx](MoboTerra_user_manual.docx).
+Start with the [documentation index](docs/README.md) or [customer operating manual](docs/customer_manual.md). The Word edition [MoboTerra_user_manual.docx](MoboTerra_user_manual.docx) is the retained 20 November 2026 revision; use the updated Markdown guides for the 3 December stable software baseline.
 
 ## Current system
 
@@ -18,7 +17,7 @@ edition is [MoboTerra_user_manual.docx](MoboTerra_user_manual.docx).
 | Kinematics | Original native ARM64/AMD64 ROMB solver and adapter included in Docker |
 | Robot CAN | Drives, PAIL receiver and batteries share `can0` at 500000 bit/s |
 | CAN node assignments | Drives 1–8; PAIL receiver 10; master 11 |
-| ROS namespace and domain | `/moboterra`; domain 42 in `config/raspberry-pi/ros.env` |
+| ROS namespace and domain | `/moboterra`; domain 43 in the supplied `config/raspberry-pi/ros.env` (configurable) |
 | Scanner network | Host `192.168.1.200`; front left `192.168.1.5`; rear right `192.168.1.6` |
 | Configuration authority | `src/mobotic_config/config/platform.yaml` and component YAML files beside it |
 | Docker boot service | `moboterra-current-stack.service` |
@@ -101,8 +100,9 @@ Do not run the manual-only wrapper alongside this supervised stack.
 
 | Document | Purpose |
 | --- | --- |
-| [Customer operating manual](docs/customer_manual.md) | Installation, operation, recovery, maintenance and handover checks |
+| [Customer operating manual](docs/customer_manual.md) | Installation, operation, recovery and maintenance |
 | [Docker installation](docs/docker-autostart.md) | Detailed current-image and boot-service procedure |
+| [Software architecture](docs/software_architecture.md) | ROS nodes, motion and feedback paths, and four-module hardware graph |
 | [Command reference](docs/commands.md) | Host and container commands with execution context |
 | [ROS interface reference](docs/ros_interface_manual.md) | Modes, topics, services, message units and application integration |
 | [Four-module configuration](docs/four_module_setup.md) | Drive IDs, network settings and current policy |

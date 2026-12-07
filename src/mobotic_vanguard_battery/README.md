@@ -17,17 +17,9 @@ configured participant gets a `battery/<id>/state` publisher; IDs must be valid
 ROS topic tokens. The monitor separates traffic by source address and PGN and
 rejects duplicate telegram bindings so a single binding cannot satisfy two packs.
 
-**The installed packs' telemetry mapping still requires commissioning.** The supplied
-`battery1` (`0xF4`) and `battery2` (`0xF5`) source addresses and their PGNs are
-retained reference values from the previous controller-based setup. They are not
-confirmed addresses for the installed fixed packs. Edit `battery.participants`
-in the selected platform YAML using the vendor telemetry specification and a
-passive CAN capture. `batteries.*` node parameters are derived from those records.
-For an existing deployment, update the battery section of
-`/etc/moboterra/platform.yaml` as well: installation preserves that commissioned
-file, so rebuilding the image alone does not replace its old participant list.
-The quick-start guide does not define status/SOC/electrical telegram layouts or
-address assignment; do not infer them from the number of packs or the wiring.
+**Current supplied mapping (3 December 2026):** battery1 uses source `0xF3` and battery2 uses `0xF4`; status/SOC/electrical PGNs are `0xF096`, `0xF091` and `0xF090`. Both packs share transmitting `can0` at 500 kbit/s with drives and PAIL. The battery monitor is receive-only at the ROS application level. The source values were observed in prior live telemetry; confirm physical pack identity, firmware encoding and scaling during commissioning.
+
+The managed deployment uses `src/mobotic_config/config/platform.yaml` and derives the `batteries.*` node parameters from the configured participants. Use [robot configuration](../../docs/robot_configuration.md) for approved changes. The former separate adapter and `/etc/moboterra/platform.yaml` deployment are historical.
 
 Stale/missing/invalid SOC or electrical fields become NaN and block aggregate
 readiness. Stale status marks the participant absent and reports watchdog expiry.
@@ -68,7 +60,7 @@ when all devices share one interface. CAN acquisition timestamps and freshness
 deadlines are unchanged.
 
 Every configured pack must provide fresh status, SOC and electrical telegrams,
-with valid values, operational status and HV connected. Any required pack's
+with valid values and HV connected. The supplied profile sets `require_operational_status: false` and `require_not_charging: true`; the operational-status enum is not a readiness requirement in this profile. Any required pack's
 loss/fault/HV loss blocks readiness; valid SOC below 20% produces a warning
 without blocking supervisor enable/motion or B2 recovery. The aggregate reports the minimum configured SOC, never an average that
 could hide a depleted pack. Per-pack current/voltage remain separate; no system
@@ -77,21 +69,17 @@ current is synthesized.
 Contactor and charge control are intentionally excluded. ROS telemetry does not
 authorize inferred battery-control commands.
 
-Both integrated bringup and the standalone launch start a receive-only SocketCAN
-receiver on `can1` by default; no battery CAN sender is created. Configure the
-OS battery adapter for 500 kbit/s and listen-only mode. The receiver preserves
-CAN acquisition timestamps (`use_bus_time=true`).
+Integrated bringup uses a filtered receive-only SocketCAN receiver on the shared physical `can0`, preserving acquisition timestamps. There is no separate battery CAN sender or separate battery adapter in the standard deployment.
+
+For normal customer inspection, use the running stack:
 
 ```bash
-ros2 launch mobotic_vanguard_battery vanguard_battery.launch.py \
-  robot_name:=moboterra can_interface:=can1
+sudo moboterra-ctl ros topic echo --once /moboterra/battery/battery1/state
+sudo moboterra-ctl ros topic echo --once /moboterra/battery/battery2/state
+sudo moboterra-ctl ros topic echo --once /moboterra/battery/system_state
 ```
 
-Use `start_socketcan:=false` for an already running external battery receiver.
-It must publish on `/moboterra/battery_can/can_rx`, not the drive's `can_rx`.
-In integrated bringup, the corresponding switch is `start_battery_socketcan`.
-Do not run both launch files simultaneously for the same battery/namespace.
-See [mapping and commissioning](../../docs/hardware_monitoring.md).
+A standalone launch is an engineering tool; do not start a second monitor for the same robot/namespace alongside the integrated stack. See [hardware monitoring](../../docs/hardware_monitoring.md).
 
 ## Battery commissioning
 
@@ -99,14 +87,13 @@ The supplied *Vanguard Battery Fixed Pack Quick Start Guide*, rev 3eu (08/2026),
 applies to Universal-Turn-Key firmware. Figure 3 (page 9) shows two packs on a
 shared bus; page 11 specifies J1939 at 500 kbit/s. The battery connector's CAN0
 is the primary OEM bus (pins 4/5); its CAN1 (pins 15/16) is not for OEM use.
-These battery connector names are separate from Linux device names: MoboTerra's
-Linux `can1` receives the battery CAN0 bus. Follow the vendor installation guide
+These battery connector names are separate from Linux device names: in the stable MoboTerra profile Linux `can0` receives the primary battery CAN bus alongside drive and radio traffic. Follow the vendor installation guide
 for wiring, termination, firmware compatibility and electrical enable/interlocks.
 
-On a commissioned, listen-only Linux adapter, record and inspect traffic:
+Authorized service personnel can inspect traffic passively on the configured shared link without changing its transmission settings:
 
 ```bash
-candump -L can1 > battery-packs.log
+candump -L can0 > battery-packs.log
 ros2 topic echo /moboterra/battery/battery1/state
 ros2 topic echo /moboterra/battery/battery2/state  # Four-module/two-pack profile only.
 ros2 topic echo /moboterra/battery/system_state
@@ -123,7 +110,7 @@ produces an advisory warning without blocking startup, motion or B2 recovery. Lo
 
 ## Commissioned noncharging readiness policy
 
-The installed one-pack platform can explicitly select this readiness policy:
+The current two-pack platform uses this readiness policy:
 
 ```yaml
 battery:

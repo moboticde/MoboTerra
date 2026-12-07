@@ -44,7 +44,7 @@ it does not use the old two-adapter profile or its release-switching mechanism.
 
 ## Acceptance checks
 
-Complete [the handover procedure](../docs/customer_manual.md#9-validation-and-customer-handover)
+Complete [the engineering acceptance checks](../docs/software_readiness.md#target-acceptance)
 on the actual robot. Test image build, boot, CAN, operator/sensor readiness,
 nearest-home steering, explicit B2 recovery, duplicate-stack protection and
 verified shutdown. A container healthcheck is not proof of safe motion.

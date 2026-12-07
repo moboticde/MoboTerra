@@ -6,7 +6,7 @@ configuration supplies each joint's gearing, resolution and limits.
 
 miControl traction keeps the logical ROS mode `velocity`, translated to native
 mode 3 (`3003:0`) and velocity target `3300:0`. Software enable is `3004:0`, actual status is `3002:0`, faults
-are `3001:0`, and actual velocity/current are `3A04:1`/`3262:0`. Mode, enable and
+are `3001:0`; actual velocity is `3A04:1`. Current monitoring uses `3113:0` for traction and `3262:1` for steering. Mode, enable and
 reset use four-byte expedited writes (`0x23`), matching the supplied legacy
 miControl communication header. Ordinary velocity mode 3 is distinct from
 S-velocity mode 5 (`3500:0`). Velocity is motor
@@ -21,8 +21,7 @@ bag shows about 5.5 user position units/s at approximately 347 motor rpm
 with 4059 raw increments. This supports one user position unit per motor
 revolution on these installed steering drives. Revalidate this configured scale
 if factor-group settings or hardware change. The installed traction
-scale is supported by the 2026-11-09 CAN trace (4096 counts/motor revolution,
-16:1 reduction); a measured wheel rotation remains the absolute-scale check.
+profile uses 4096 counts/motor revolution and a 42:1 reduction. The earlier 2026-11-09 trace used a 16:1 configuration and is not evidence for the current gearing; a measured wheel rotation remains the absolute-scale check.
 Installed miControl ramps are preserved; no profile-acceleration/deceleration
 objects or PDO mappings are written. Historical `traction_profile` YAML fields
 remain readable for configuration-file compatibility but are not driver inputs.
@@ -37,7 +36,8 @@ remain readable for configuration-file compatibility but are not driver inputs.
 | Velocity / profile target | `3300:0` | Motor rpm; steering profile or ordinary traction velocity |
 | S-velocity target | `3500:0` | Native mode 5 only |
 | Actual velocity | `3A04:1` | Steering rad/s; traction wheel-contact m/s |
-| Current target / feedback | `3200:0` / `3262:0` | mA converted to A; `3262:1` signed replies also accepted |
+| Current target | `3200:0` | Signed motor current command, mA converted to/from A |
+| Traction / steering RMS current feedback | `3113:0` / `3262:1` | Controller-reported RMS current, signed little-endian mA decoded to A; check current freshness |
 | Fault register / reset | `3001:0` / `3000:0` command 1 | Vendor fault and explicit reset |
 
 Mode, enable, reset and target writes use four-byte expedited SDO downloads.
