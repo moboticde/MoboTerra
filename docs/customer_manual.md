@@ -134,7 +134,7 @@ sudo moboterra-ctl can
 
 After correcting the cause, keep controls neutral, release B2 and press it once. Wait until recovery is complete. A recovery attempt has a configured deadline of 20 seconds; a failed attempt requires a new request after its cause is corrected. Restored communication alone does not re-enable the drives. If the fault returns, keep the vehicle stopped and contact service personnel.
 
-See [drive startup and recovery](drive_startup.md) for detailed readiness and fault information.
+See [Troubleshooting](troubleshooting.md) for symptom-based diagnostic steps, and [drive startup and recovery](drive_startup.md) for detailed readiness and fault information.
 
 ## 6. Configuration and software maintenance
 
