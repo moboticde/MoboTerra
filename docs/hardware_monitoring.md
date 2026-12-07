@@ -1,5 +1,7 @@
 # Hardware monitoring and commissioning
 
+This engineering reference includes retained commissioning scenarios. For the stable 3 December 2026 profile, use [robot configuration](robot_configuration.md), [troubleshooting](troubleshooting.md) and [four-module hardware configuration](four_module_setup.md). Historical timing, hardware and test examples below are not current operating instructions or physical acceptance records.
+
 The updated contract is [supervisor_interfaces.md](supervisor_interfaces.md).
 Physical startup waits for a new B2 request and external supervisor readiness,
 configures miControl modes through SDOs and enables with zero traction before
@@ -20,8 +22,8 @@ Verify the independent hardware watchdog/STO and brake behavior on the machine.
 
 The local `terra_spiro` files below are historical reference data. Their adapter,
 controller and network settings are not the active configuration. The current
-profile shares transmitting `can0` at 500000 bit/s between drives and batteries.
-Its scanner host is `192.168.1.200`; scanners are `192.168.1.5` and `192.168.1.6`.
+profile shares transmitting `can0` at 500000 bit/s between drives, the PAIL receiver and both batteries.
+The source scanner host is `192.168.1.200`; the managed Docker service selects the connected robot subnet and scanner addresses ending in `.5` and `.6`.
 Use [the active configuration guide](four_module_setup.md) and
 [customer manual](customer_manual.md) for installed-machine procedures.
 
@@ -56,29 +58,11 @@ telegrams; both configured participants contribute to readiness.
 `battery/state` aliases pack 1, and `battery/system_state` gates the supervisor
 using every configured pack's health/HV/freshness and the minimum SOC.
 
-The battery application remains receive-only: no battery CAN sender or contactor
-commands are added. `can.battery.listen_only: true` also suppresses hardware ACKs;
-it requires another active node to acknowledge the pack's frames. A lone pack
-with only a silent adapter can retry one telegram indefinitely, preventing its
-other telemetry from arriving. After confirming that bus topology, explicitly
-select `listen_only: false` to permit normal controller ACK/error handling while
-retaining the receive-only ROS transport. Changing this flag requires an explicit
-managed-service restart. Existing reference profiles keep their original value.
+The battery application remains receive-only: no battery CAN sender or contactor commands are added. The stable profile uses transmitting `can0` with `can.battery.listen_only: false`, shared with the drives and PAIL receiver.
 
-The retained pack source addresses/PGNs are **unverified reference values** from
-the historical controller-based setup. The supplied Vanguard Fixed Pack Quick
-Start Guide, rev 3eu (08/2026), confirms two packs on primary battery CAN0,
-J1939 at 500 kbit/s, but does not define telemetry identity/encoding. Confirm each
-pack's actual address, PGNs, byte layout/scaling, status codes and update periods
-against the vendor CAN specification and a passive capture before commissioning.
-Edit `battery.participants` in the selected platform YAML; all five `batteries.*`
-arrays are generated together. Do not configure absent participants or assign
-the same telegram binding to multiple packs. See the
-[battery commissioning procedure](../src/mobotic_vanguard_battery/README.md#battery-commissioning).
-SOC reference units are percent; `BatteryPackState.percentage` and
-`minimum_percentage` are fractions. Invalid/reserved values produce NaN and block
-readiness, not a clamped 100% SOC. The 0.2 (20%) supervisor threshold is advisory only; valid low SOC does not
-block startup, motion or B2 recovery.
+The active profile configures battery1 at source address `0xF3` and battery2 at `0xF4`, with status/SOC/electrical PGNs `0xF096`, `0xF091` and `0xF090`. These values were observed in prior live telemetry and are the supplied source settings, not a new verification of physical pack identity or vendor encoding. Confirm identity, PGNs, scaling and timing through the approved commissioning procedure. Do not assign the same telegram binding to multiple packs. See [battery commissioning](../src/mobotic_vanguard_battery/README.md#battery-commissioning).
+
+`BatteryPackState.percentage` and `BatterySystemState.minimum_percentage` are fractions. The additional `percent` and `minimum_percent` fields report whole percentages; -1 means unavailable. Invalid or unavailable floating measurements may be NaN. Low SOC below 20% is advisory only. Missing or invalid data, HV loss, applicable faults and charging conditions remain readiness blockers.
 
 Battery status, SOC and electrical freshness use nonzero `battery_can/can_rx.header.stamp`
 as acquisition time. Frames already older than `telemetry_timeout` (0.5 s) are
@@ -106,16 +90,9 @@ battery launch instead uses its own `can_interface` and `start_socketcan` argume
 
 ## Four-wheel drive profile
 
-The hardware/virtual driver YAML and standalone driver defaults share the old
-four-wheel heartbeat (0.01 s) and traction ceiling (116053 motor increments/s).
-All four traction per-drive limits use the same positive/negative ceiling.
-With 16:1 gearing, 4096 counts/revolution and wheel radius 0.325 m,
-nominal 1 m/s^2 corresponds to `round(16*4096/(2*pi*0.325)) = 32093`
-increments/s^2. Both `traction_profile_accel` and `traction_profile_decel` now
-use this value instead of the smaller-wheel default of 92714 (~2.89 m/s^2).
-The supervisor's 0.5 m/s^2 command ramp and normal speed limits are unchanged.
-Confirm actual acceleration, stopping distance and CAN load on a secured
-platform; matching source settings is not hardware commissioning.
+The stable profile uses a 42:1 traction reduction, 4096 counts per motor revolution, 0.325 m wheel radius, and a 2469 motor rpm per-drive traction ceiling. The configured body and wheel-contact speed limits are both 2.0 m/s, and the supervisor linear acceleration limit is 0.5 m/s². The component YAML sets CAN heartbeat and feedback request periods to 0.1 s.
+
+The historical `traction_profile` fields remain in the YAML for compatibility; the current driver preserves installed controller ramps and does not program them from these fields. Previous 16:1 scaling, 0.01 s heartbeat and encoder-rate examples are historical, not the current configuration. Confirm installed gearing, scaling, acceleration, stopping distance and CAN load under controlled commissioning.
 
 ## STO visibility limitations
 
