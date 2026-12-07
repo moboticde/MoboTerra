@@ -272,8 +272,6 @@ sudo docker image save --output /tmp/moboterra-amd64.tar "$image"
 
 Record the source revision, image identity, architecture and checksum. Copy the matching project (excluding `runtime/`) and both archive files to each PC. Follow Method A above.
 
-See also [installation on other PCs](../INSTALL_OTHER_PCS.md).
-
 ## Selecting a specific Ethernet address
 
 If startup detects several eligible addresses, select the robot-facing address explicitly. Stop the software before modifying this service setting.
