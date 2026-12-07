@@ -89,7 +89,7 @@ A healthy container does not establish that the robot is ready to drive. Check t
 
 Switch on the radio using START, select MANUAL on RP1 and keep RP2 at Safety Enabled for normal driving. Make sure the operating area and steering sweep are clear.
 
-With controls neutral, release B2 and press it once. Wait for initialization and steering alignment to finish. Steering can move during enabling or a return to neutral, even with zero traction.
+With controls neutral, release B2 and press it once. Wait for initialization and recovery to finish. The supplied profile enables at the measured steering angles with zero traction. After readiness is established, neutral-return behavior can move the steering even when traction is zero.
 
 | Control | Function |
 | --- | --- |
