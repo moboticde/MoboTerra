@@ -24,7 +24,7 @@ explicitly mounts the central configuration directory read-only.
 `scripts/setup_ros.bash` loads Jazzy, the native `install` and
 `install-controller-types` overlays, then `config/raspberry-pi/ros.env`.
 The current Docker image uses one merged overlay selected by
-`MOBOTERRA_ROS_OVERLAY`. The default domain is 42 and ROS logs are under
+`MOBOTERRA_ROS_OVERLAY`. The supplied stable source domain is 43 (configurable) and ROS logs are under
 `runtime/ros/log`.
 
 ## Native hardware startup
