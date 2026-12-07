@@ -246,7 +246,7 @@ All options apply to `bash ./install.sh`. The wrapper `bash deploy/install.sh` c
 | `--software-only` | Build/check image and install CLI without registering the robot service or loading CAN modules |
 | `--image IMAGE` | Select a prepared image, pull if absent, validate and pin its image ID |
 | `--image-archive FILE` | Load an archive and select its image with `--image` |
-| `--ros-domain-id ID` | Set ROS domain (0–232); default 42 |
+| `--ros-domain-id ID` | Set ROS domain (0–232); preserves the project setting if omitted (43 in the supplied source) |
 | `--owner USER` | Optional service-personnel override of the runtime user identity |
 
 On an existing installation, `--software-only` preserves the selected deployment image and ROS domain. Use a full stopped-stack installation to select an update.
