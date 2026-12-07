@@ -18,7 +18,7 @@ edition is [MoboTerra_user_manual.docx](MoboTerra_user_manual.docx).
 | Kinematics | Original native ARM64/AMD64 ROMB solver and adapter included in Docker |
 | Robot CAN | Drives, PAIL receiver and batteries share `can0` at 500000 bit/s |
 | CAN node assignments | Drives 1–8; PAIL receiver 10; master 11 |
-| ROS namespace and domain | `/moboterra`; domain 42 in `config/raspberry-pi/ros.env` |
+| ROS namespace and domain | `/moboterra`; domain 43 in the supplied `config/raspberry-pi/ros.env` (configurable) |
 | Scanner network | Host `192.168.1.200`; front left `192.168.1.5`; rear right `192.168.1.6` |
 | Configuration authority | `src/mobotic_config/config/platform.yaml` and component YAML files beside it |
 | Docker boot service | `moboterra-current-stack.service` |
