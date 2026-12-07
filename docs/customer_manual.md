@@ -16,7 +16,7 @@ MoboTerra is a vehicle control platform with four powered wheel modules. Each mo
 | CAN | Shared `can0`, 500 kbit/s |
 | Scanners | Front left and rear right, via Ethernet |
 | Batteries | Two monitored packs |
-| ROS namespace / domain | `/moboterra` / 42 |
+| ROS namespace / domain | `/moboterra` / 43 (supplied source) |
 | Configured maximum linear speed | 2.0 m/s |
 
 The software is not a safety-rated controller. The independent emergency stop, brakes and STO circuit must remain effective. Configured limits are not measured or certified machine performance.
@@ -140,6 +140,8 @@ See [drive startup and recovery](drive_startup.md) for detailed readiness and fa
 
 The persistent robot configuration is in `src/mobotic_config/config/`. Start with [platform.yaml](../src/mobotic_config/config/platform.yaml) for geometry, hardware assignments and motion limits.
 
+For parameter descriptions, a worked example and backup instructions, see [Robot configuration](robot_configuration.md).
+
 Only authorized technicians should change robot settings. Secure the robot, stop the software, back up the approved configuration, edit the intended source YAML and validate it:
 
 ```bash
@@ -164,7 +166,7 @@ sudo moboterra-ctl ros topic list -t
 sudo moboterra-ctl ros service list -t
 ```
 
-The container must be running. Use the same ROS domain (42 by default) for external tools. The following topics are relative to the `/moboterra` namespace.
+The container must be running. Use the same ROS domain (43 in the supplied stable source; check the installed setting) for external tools. The following topics are relative to the `/moboterra` namespace.
 
 | Topic | Information |
 | --- | --- |
