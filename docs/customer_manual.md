@@ -2,7 +2,7 @@
 
 Software baseline: [3 December 2026 – a59d6d7](https://github.com/moboticde/MoboTerra/commit/a59d6d78e356a57f831a92619f5cab9812c4b1bc).
 
-This manual is for operators, service technicians and application integrators. Start with sections 1–5 for normal operation. Sections 6–9 cover maintenance, ROS integration and handover.
+This manual is for operators, service technicians and application integrators. Start with sections 1–5 for normal operation. Sections 6–8 cover maintenance and ROS integration.
 
 ## 1. About MoboTerra
 
@@ -60,7 +60,7 @@ sudo moboterra-ctl check
 
 Startup configures the shared CAN link at 500 kbit/s. The configuration check does not access physical CAN or prove machine readiness.
 
-Complete the checks in [section 9](#9-validation-and-customer-handover) before customer operation.
+Have a qualified technician verify the installed hardware and configuration before operation.
 
 ## 3. Starting and stopping
 
@@ -221,23 +221,6 @@ Check `vehicle/mode`, including `current_mode`, `transition_in_progress`, `drive
 Steering selection is separate from vehicle mode. It is not a request to enable drives. A new selection requires a completed standstill transition and fresh compatible commands afterward.
 
 For message formats, service calls, timestamps, coordinate frames, command timeouts (0.25 seconds for candidate commands) and current-mode requirements, see the [ROS interface reference](ros_interface_manual.md). Integrators should validate applications in an isolated virtual environment before physical operation.
-
-## 9. Validation and customer handover
-
-A qualified technician must verify the installed software and configuration on the actual robot before operation. An image build, virtual test or healthy container is not physical acceptance evidence.
-
-Record the robot identity, Git revision, Docker image ID, configuration revision, test date, results and responsible personnel.
-
-- [ ] Verify approved software, configuration, CAN link and scanner network.
-- [ ] Verify all eight drive IDs, directions, scaling and steering alignment.
-- [ ] Verify both battery packs and scanner field status.
-- [ ] Verify radio controls, communication loss and explicit B2 recovery.
-- [ ] Verify independent STOP and STO functions using the approved machine test procedure.
-- [ ] Verify single-instance startup, boot behavior and orderly drive disable.
-- [ ] Verify applicable manual and application control functions under controlled conditions.
-- [ ] Record all outstanding commissioning items and their disposition.
-
-See [validation and handover](software_readiness.md) for the limits of software testing and commissioning requirements.
 
 ## Further information
 
