@@ -100,8 +100,9 @@ Do not run the manual-only wrapper alongside this supervised stack.
 
 | Document | Purpose |
 | --- | --- |
-| [Customer operating manual](docs/customer_manual.md) | Installation, operation, recovery, maintenance and handover checks |
+| [Customer operating manual](docs/customer_manual.md) | Installation, operation, recovery and maintenance |
 | [Docker installation](docs/docker-autostart.md) | Detailed current-image and boot-service procedure |
+| [Software architecture](docs/software_architecture.md) | ROS nodes, motion and feedback paths, and four-module hardware graph |
 | [Command reference](docs/commands.md) | Host and container commands with execution context |
 | [ROS interface reference](docs/ros_interface_manual.md) | Modes, topics, services, message units and application integration |
 | [Four-module configuration](docs/four_module_setup.md) | Drive IDs, network settings and current policy |
