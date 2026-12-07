@@ -15,7 +15,8 @@ MoboTerra runs ROS 2 Jazzy inside Docker on Ubuntu 24.04. It supports radio cont
 | Change robot parameters | [Robot configuration](robot_configuration.md) |
 | Find hardware assignments | [Four-module configuration](four_module_setup.md) |
 | Connect an external ROS application | [ROS interface reference](ros_interface_manual.md) |
-| Recover from a drive fault | [Drive startup and B2 recovery](drive_startup.md) |
+| Diagnose and recover from problems | [Troubleshooting](troubleshooting.md) |
+| Understand drive startup and B2 recovery | [Drive startup and B2 recovery](drive_startup.md) |
 
 ## Engineering references
 
