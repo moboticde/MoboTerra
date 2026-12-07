@@ -4,6 +4,10 @@ This documentation describes the four-wheel-module MoboTerra 2 software baseline
 
 MoboTerra runs ROS 2 Jazzy inside Docker on Ubuntu 24.04. It supports radio control and supervised commands from an external application. It does not include autonomous navigation or a safety-rated controller.
 
+## Select the software version
+
+This index describes the full MoboTerra 2 software. For the separate native ARM64 light image published for Raspberry Pi 4 on 27 November 2026, see [Raspberry Pi 4 light documentation](raspberry-pi4/README.md). The Pi4 version has its own source revision, configuration and interface limitations; do not mix the two deployments.
+
 ## Start here
 
 | I want to... | Read |
