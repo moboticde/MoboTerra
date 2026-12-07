@@ -1,16 +1,16 @@
+MoboTerra 2 - standard Docker deployment (3 December 2026 source baseline)
 
-cd /home/mobotic/Downloads/MoboTerra-main
-source /opt/ros/jazzy/setup.bash
-source install/setup.bash
-export ROS_DOMAIN_ID=42
+The previous native two-adapter launch command is obsolete. Use the complete
+Docker installation and moboterra-ctl commands instead.
 
-ros2 launch mobotic_bringup moboterra.launch.py \
-  stack_type:=hardware \
-  robot_name:=moboterra \
-  platform_config:=/etc/moboterra/platform.yaml \
-  can_interface:=can0 \
-  battery_can_interface:=can1 \
-  start_scanners:=true \
-  driver_parameters_file:=/etc/moboterra/physical-driver.yaml \
-  supervisor_parameters_file:=/etc/moboterra/physical-supervisor.yaml \
-  manual_parameters_file:=/etc/moboterra/physical-manual.yaml
+Installation: docs/docker-autostart.md
+Operations:   docs/commands.md
+Native tools: docs/pi-settings.md (engineering only)
+
+On an installed robot PC:
+  sudo moboterra-ctl status
+  sudo moboterra-ctl ros node list
+
+The stable profile uses shared transmitting can0 at 500000 bit/s.
+The supplied ros.env uses ROS_DOMAIN_ID=43; check the installed value.
+Do not launch a second hardware stack.
