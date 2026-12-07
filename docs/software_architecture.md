@@ -70,7 +70,7 @@ ROS 2 connects independent software components through named interfaces.
 | Service | A request and response interface | `/moboterra/vehicle/set_mode` |
 | Parameter | A setting used by a node | A configured motion limit |
 | Namespace | Prefix used to group robot interfaces | `/moboterra` |
-| ROS domain | Logical communication group | 42 by default |
+| ROS domain | Logical communication group | 43 in the supplied source; configurable |
 
 A ROS package is a collection of code, configuration or message definitions. A package can provide several nodes, or no running nodes at all.
 
@@ -258,6 +258,7 @@ RViz does not start a second robot stack and closing it does not stop the vehicl
 
 ## Further information
 
+- [Robot configuration](robot_configuration.md)
 - [Operating manual](customer_manual.md)
 - [Installation on a new PC](docker-autostart.md)
 - [ROS interface reference](ros_interface_manual.md)
