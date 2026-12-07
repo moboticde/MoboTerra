@@ -5,8 +5,7 @@ modules. Each module has one miControl steering drive and one miControl traction
 drive. The stack supports manual operation and supervised command inputs from an
 external autonomy system. It does not include autonomous navigation or planning.
 
-Start with the [customer operating manual](docs/customer_manual.md). The Word
-edition is [MoboTerra_user_manual.docx](MoboTerra_user_manual.docx).
+Start with the [documentation index](docs/README.md) or [customer operating manual](docs/customer_manual.md). The Word edition [MoboTerra_user_manual.docx](MoboTerra_user_manual.docx) is the retained 20 November 2026 revision; use the updated Markdown guides for the 3 December stable software baseline.
 
 ## Current system
 
