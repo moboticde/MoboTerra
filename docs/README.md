@@ -34,7 +34,7 @@ This index describes the full MoboTerra 2 software. For the separate native ARM6
 | [Software readiness](software_readiness.md) | Machine-specific engineering acceptance |
 | [Hardware monitoring](hardware_monitoring.md) | Engineering commissioning and diagnostics |
 | [PAIL commissioning](remdevice_commissioning.md) | Receiver setup and retained historical records |
-| [Historical image snapshot](../MOBOTERRA_2_SNAPSHOT.md) | 2 December image and archive record, not the later stable image |
+| [Historical image snapshot](archive/MOBOTERRA_2_SNAPSHOT.md) | 2 December image and archive record, not the later stable image |
 
 Use the current customer and configuration guides for normal operation. Historical examples may describe different hardware, CAN settings or deployment procedures.
 
