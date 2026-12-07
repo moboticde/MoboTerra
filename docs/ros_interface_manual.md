@@ -307,7 +307,7 @@ names exactly once, with complete finite position, velocity and effort arrays:
 | Steering | Target angle in rad | Nonnegative profile speed in rad/s | Zero |
 | Traction | Finite placeholder; not a traction position command | Zero | Signed motor current in A |
 
-Use frame `base_link` and a fresh nonzero timestamp. The supplied profile defines these joint names:
+Use a fresh nonzero timestamp. Set `header.frame_id` to `base_link` for consistency with the vehicle interface; the current joint-candidate validator checks timestamps, joint names and arrays rather than the frame string. The supplied profile defines these joint names:
 
 | Module | Steering joint | Traction joint |
 | --- | --- | --- |
