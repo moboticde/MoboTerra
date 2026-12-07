@@ -170,12 +170,15 @@ A command is not a measurement. Wheel odometry is not absolute localization and 
 
 ## 7. Hardware communication
 
-The robot PC uses two physical communication paths: CAN for drives, radio and batteries; wired Ethernet for the scanners.
+The robot PC uses two physical communication paths: CAN for drives, radio and batteries; wired Ethernet for the scanners. The four-module graph below shows the actual source-defined CAN assignments for all eight drives. All four modules are required; this is a source-derived diagram, not a live ROS capture.
 
 ```mermaid
 flowchart LR
     PC["Robot PC"] <-->|can0 - 500 kbit/s| CAN["Shared CAN bus"]
-    CAN --- D["8 miControl drives"]
+    CAN --- FL["Front left: steering 1, traction 2"]
+    CAN --- FR["Front right: steering 3, traction 4"]
+    CAN --- RL["Rear left: steering 7, traction 8"]
+    CAN --- RR["Rear right: steering 5, traction 6"]
     CAN --- P["PAIL receiver"]
     CAN --- B["2 battery packs"]
     PC <-->|Wired Ethernet| E["Robot network"]
@@ -263,5 +266,4 @@ RViz does not start a second robot stack and closing it does not stop the vehicl
 - [Installation on a new PC](docker-autostart.md)
 - [ROS interface reference](ros_interface_manual.md)
 - [Command reference](commands.md)
-- [Source communication graph](moboterra_rqt_graph.md)
 - [Documentation index](README.md)
