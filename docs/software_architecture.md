@@ -8,15 +8,6 @@ This guide explains how the software is organized, which ROS 2 nodes run on the 
 
 MoboTerra is a vehicle control platform with four powered wheel modules. It accepts radio commands or commands from an external application. It does not plan routes or provide autonomous navigation.
 
-```mermaid
-flowchart TD
-    A["Radio control / external application"] --> B["MoboTerra control software"]
-    B --> C["ROS 2 Jazzy inside Docker"]
-    C --> D["Ubuntu 24.04"]
-    D --> E["CAN and Ethernet interfaces"]
-    E --> F["Drives, radio receiver, batteries and scanners"]
-```
-
 | Component | Purpose |
 | --- | --- |
 | Ubuntu 24.04 | Host operating system and hardware interfaces |
