@@ -282,7 +282,7 @@ ros2 topic echo /moboterra/diagnostics
 rqt_graph
 ```
 
-The [project graph](../../docs/moboterra_rqt_graph.md) is source-derived, not a
+The [software architecture](../../docs/software_architecture.md) is source-derived, not a
 captured live graph. Missing publishers/subscribers may change what rqt displays.
 
 
