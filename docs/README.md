@@ -31,6 +31,7 @@ MoboTerra runs ROS 2 Jazzy inside Docker on Ubuntu 24.04. It supports radio cont
 | [Software readiness](software_readiness.md) | Machine-specific engineering acceptance |
 | [Hardware monitoring](hardware_monitoring.md) | Engineering commissioning and diagnostics |
 | [PAIL commissioning](remdevice_commissioning.md) | Receiver setup and retained historical records |
+| [Historical image snapshot](../MOBOTERRA_2_SNAPSHOT.md) | 2 December image and archive record, not the later stable image |
 | [Historical interface audit](interface_source_audit.md) | Earlier implementation record |
 | [Implementation plan](implementation_plan.md) | Development history; not a customer procedure |
 
