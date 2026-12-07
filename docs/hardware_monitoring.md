@@ -472,4 +472,4 @@ validate CAN mapping or steering calibration. Old two-diagonal 0.08 rad offsets
 are no longer used. Modeled steering-datum-to-wheel-axle drop is approximately
 0.425 m, derived from the CAD datum and floor + radius, not from the old zero-offset URDF.
 The unknown STO mapping cannot be resolved without verified hardware documentation.
-See the [source-derived project graph](moboterra_rqt_graph.md).
+See the [software architecture and four-module graph](software_architecture.md#7-hardware-communication).
