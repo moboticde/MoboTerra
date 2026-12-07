@@ -1,6 +1,6 @@
 # MoboTerra2 updatex snapshot (historical)
 
-This is the retained 2 December 2026 image/archive record, not the 3 December stable software baseline described in the [customer documentation](docs/README.md). Do not use the older archive identity or test results as evidence for the later image. Obtain the approved matching image, tag and checksum for the intended release before installation.
+This is the retained 2 December 2026 image/archive record, not the 3 December stable software baseline described in the [customer documentation](../README.md). Do not use the older archive identity or test results as evidence for the later image. Obtain the approved matching image, tag and checksum for the intended release before installation.
 
 Captured from the running `moboterra-current-stack` deployment on December 2, 2026.
 
@@ -16,7 +16,7 @@ Captured from the running `moboterra-current-stack` deployment on December 2, 20
 
 This branch records the source used by the local build, including the B2 admission timeout, battery SOC reporting while charging, and the ROS operator interface cleanup. Checksums for installed supervisor, battery monitor, manual control, battery and operator interfaces, and virtual platform code matched the source files in this snapshot.
 
-The archive was exported from the running image. All 30 runtime layers and 35 OCI blobs passed checksum verification. The local archive and its checksum file are in the robot PC's home directory. The deployment generates `runtime/platform.yaml` and mounts it at startup. See the [installation guide](INSTALL_OTHER_PCS.md) for host setup.
+The archive was exported from the running image. All 30 runtime layers and 35 OCI blobs passed checksum verification. The local archive and its checksum file are in the robot PC's home directory. The deployment generates `runtime/platform.yaml` and mounts it at startup. See the [installation guide](../docker-autostart.md) for host setup.
 
 ## Verification
 

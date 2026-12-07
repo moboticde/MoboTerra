@@ -50,7 +50,7 @@ In Ubuntu network settings, choose a static IPv4 address on the scanner subnet. 
 | 192.168.2.0/24 | 192.168.2.199 | 192.168.2.5 | 192.168.2.6 |
 | 192.168.3.0/24 | 192.168.3.200 | 192.168.3.5 | 192.168.3.6 |
 
-These are examples, not mandatory host addresses. The service detects an eligible connected wired address and uses the corresponding scanner subnet. Wi-Fi is not a substitute. See the [new PC guide](../INSTALL_OTHER_PCS.md) if several wired addresses are present.
+These are examples, not mandatory host addresses. The service detects an eligible connected wired address and uses the corresponding scanner subnet. Wi-Fi is not a substitute. See the [installation guide](docker-autostart.md#selecting-a-specific-ethernet-address) if several wired addresses are present.
 
 ```bash
 ip -br -4 addr
