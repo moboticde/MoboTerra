@@ -190,8 +190,7 @@ The supervisor starts with drives disabled and waits for a new B2 enable request
 External readiness returning alone does not enable drives. B2 uses
 `wheel_modules/enable_drives`; while disabled it requests supervised recovery and
 initialization. While enabled or initializing, another B2 press does not toggle
-off or cancel the request. Steering can move during nearest-home alignment even
-though traction remains zero. See [drive startup](drive_startup.md).
+off or cancel the request. The supplied profile enables at measured steering angles with zero traction. After recovery, neutral-return steering may move even with traction stopped. See [drive startup](drive_startup.md).
 
 Mode transitions stop the outgoing source, discard buffered commands and require
 fresh body and all-joint standstill, normally sustained for 0.25 seconds. The
