@@ -315,6 +315,7 @@ See [native engineering settings](pi-settings.md) for those tools, or [RViz visu
 
 ## Further information
 
+- [Troubleshooting](troubleshooting.md)
 - [Operating manual](customer_manual.md)
 - [Installation on a new PC](docker-autostart.md)
 - [Software architecture](software_architecture.md)
