@@ -8,7 +8,7 @@ MoboTerra runs ROS 2 Jazzy inside Docker on Ubuntu 24.04. It supports radio cont
 
 | I want to... | Read |
 | --- | --- |
-| Operate the robot | [Customer operating manual](../MoboTerra_user_manual.docx) |
+| Operate the robot | [Customer operating manual](customer_manual.md) ([Word edition, 20 November](../MoboTerra_user_manual.docx)) |
 | Install the software on a new PC | [Installation guide](docker-autostart.md) |
 | Start, stop or inspect the robot | [Command reference](commands.md) |
 | Understand the control path | [ROS interface reference](ros_interface_manual.md#ownership-and-command-routing) |
